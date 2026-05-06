@@ -73,6 +73,13 @@ class ExecutorControllerTests {
                 .andExpect(jsonPath("$.requestSource").value("TEST"))
                 .andExpect(jsonPath("$.conversationId").isNotEmpty())
                 .andExpect(jsonPath("$.uploadKey").isNotEmpty())
+                .andExpect(jsonPath("$.run.id").value(runId))
+                .andExpect(jsonPath("$.run.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.run.requestSource").value("TEST"))
+                .andExpect(jsonPath("$.invocationSnapshot.runId").value(runId))
+                .andExpect(jsonPath("$.invocationSnapshot.requestSource").value("TEST"))
+                .andExpect(jsonPath("$.invocationSnapshot.conversationId").isNotEmpty())
+                .andExpect(jsonPath("$.invocationSnapshot.uploadKey").isNotEmpty())
                 .andExpect(jsonPath("$.steps.length()").value(1))
                 .andExpect(jsonPath("$.graphEvents.length()").value(2))
                 .andExpect(jsonPath("$.modelTurns.length()").isNotEmpty())
@@ -113,6 +120,10 @@ class ExecutorControllerTests {
         assertThat(detail.get("requestSource").asText()).isEqualTo("TEST");
         assertThat(detail.get("conversationId").asText()).isNotBlank();
         assertThat(detail.get("uploadKey").asText()).isNotBlank();
+        assertThat(detail.get("run").get("id").asText()).isEqualTo(runId);
+        assertThat(detail.get("run").get("status").asText()).isEqualTo("COMPLETED");
+        assertThat(detail.get("invocationSnapshot").get("runId").asText()).isEqualTo(runId);
+        assertThat(detail.get("invocationSnapshot").get("requestSource").asText()).isEqualTo("TEST");
         assertThat(detail.get("finalResult").asText()).isNotBlank();
     }
 

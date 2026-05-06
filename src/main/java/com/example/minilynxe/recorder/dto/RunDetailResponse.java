@@ -4,6 +4,7 @@ import com.example.minilynxe.recorder.RunStatus;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 public record RunDetailResponse(
         String id,
@@ -38,6 +39,8 @@ public record RunDetailResponse(
         List<GraphEventRecordResponse> graphEvents,
         List<ModelTurnRecordResponse> modelTurns,
         List<ToolCallRecordResponse> toolCalls,
-        List<ChildRunResponse> childRuns
+        List<ChildRunResponse> childRuns,
+        RunOverviewResponse run,
+        Map<String, Object> invocationSnapshot
 ) {
 }

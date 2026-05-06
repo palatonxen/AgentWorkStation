@@ -433,6 +433,50 @@ textarea:focus {
     border-left: 5px solid var(--violet);
 }
 
+.detail-section {
+    overflow: hidden;
+}
+
+.timeline {
+    display: grid;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.timeline-item {
+    padding: 12px;
+    border: 1px solid var(--line-soft);
+    border-radius: 6px;
+    background: var(--surface-soft);
+}
+
+.timeline-item.step {
+    border-left: 5px solid var(--primary);
+}
+
+.timeline-item.graph {
+    border-left: 5px solid var(--blue);
+}
+
+.compact-record {
+    margin: 10px 0 0;
+}
+
+.compact-details {
+    grid-template-columns: 150px minmax(0, 1fr);
+}
+
+.detail-table {
+    min-width: 1040px;
+}
+
+.detail-table pre {
+    max-height: 240px;
+    min-width: 220px;
+    margin: 0;
+    font-size: 12px;
+}
+
 .badge {
     display: inline-block;
     padding: 3px 7px;

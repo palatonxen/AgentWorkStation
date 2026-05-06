@@ -5,9 +5,11 @@ import com.example.minilynxe.recorder.dto.ChildRunResponse;
 import com.example.minilynxe.recorder.dto.GraphEventRecordResponse;
 import com.example.minilynxe.recorder.dto.ModelTurnRecordResponse;
 import com.example.minilynxe.recorder.dto.RunDetailResponse;
+import com.example.minilynxe.recorder.dto.RunOverviewResponse;
 import com.example.minilynxe.recorder.dto.StepRunRecordResponse;
 import com.example.minilynxe.recorder.dto.ThinkActRecordResponse;
 import com.example.minilynxe.recorder.dto.ToolCallRecordResponse;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +27,7 @@ public class RunDetailQueryService {
     private final ToolCallRecordRepository toolCallRecordRepository;
     private final ModelTurnRecordRepository modelTurnRecordRepository;
     private final GraphEventRecordRepository graphEventRecordRepository;
+    private final ObjectMapper objectMapper;
 
     public RunDetailQueryService(
             AgentRunRepository agentRunRepository,
@@ -32,7 +35,8 @@ public class RunDetailQueryService {
             ThinkActRecordRepository thinkActRecordRepository,
             ToolCallRecordRepository toolCallRecordRepository,
             ModelTurnRecordRepository modelTurnRecordRepository,
-            GraphEventRecordRepository graphEventRecordRepository
+            GraphEventRecordRepository graphEventRecordRepository,
+            ObjectMapper objectMapper
     ) {
         this.agentRunRepository = agentRunRepository;
         this.stepRunRecordRepository = stepRunRecordRepository;
@@ -40,6 +44,7 @@ public class RunDetailQueryService {
         this.toolCallRecordRepository = toolCallRecordRepository;
         this.modelTurnRecordRepository = modelTurnRecordRepository;
         this.graphEventRecordRepository = graphEventRecordRepository;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional(readOnly = true)
@@ -225,6 +230,7 @@ public class RunDetailQueryService {
             List<ToolCallRecordResponse> toolCalls,
             List<ChildRunResponse> childRuns
     ) {
+        RunOverviewResponse runOverview = toRunOverview(run);
         return new RunDetailResponse(
                 run.getId(),
                 run.getRootRunId(),
@@ -258,7 +264,57 @@ public class RunDetailQueryService {
                 graphEvents,
                 modelTurns,
                 toolCalls,
-                childRuns
+                childRuns,
+                runOverview,
+                readJsonObject(run.getInvocationSnapshotJson())
         );
+    }
+
+    private RunOverviewResponse toRunOverview(AgentRun run) {
+        return new RunOverviewResponse(
+                run.getId(),
+                run.getRootRunId(),
+                run.getParentRunId(),
+                run.getCurrentRunId(),
+                run.getRunDepth(),
+                run.getTemplateId(),
+                run.getTemplateName(),
+                run.getPublishedAgentId(),
+                run.getServiceGroup(),
+                run.getToolName(),
+                run.getRequestSource() == null ? null : run.getRequestSource().name(),
+                run.getConversationId(),
+                run.getUploadKey(),
+                run.getToolCallId(),
+                run.getGraphId(),
+                run.getGraphVersion(),
+                run.getModelProvider(),
+                run.getModelName(),
+                run.getTotalModelCalls(),
+                run.getTotalToolCalls(),
+                run.getStatus(),
+                run.getUserInput(),
+                run.getInputParamsJson(),
+                run.getFinalResult(),
+                run.getErrorMessage(),
+                run.getStartedAt(),
+                run.getFinishedAt()
+        );
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> readJsonObject(String json) {
+        if (json == null || json.isBlank()) {
+            return Map.of();
+        }
+        try {
+            Object value = objectMapper.readValue(json, Object.class);
+            if (value instanceof Map<?, ?> map) {
+                return (Map<String, Object>) map;
+            }
+        } catch (Exception ignored) {
+            return Map.of();
+        }
+        return Map.of();
     }
 }

@@ -878,6 +878,303 @@
         `;
     }
 
+    async function loadRunDetail() {
+        const runId = pathPart(1);
+        const detail = await api(`/api/executor/details/${runId}`);
+        document.getElementById("runSubtitle").textContent = `${detail.serviceGroup || ""}.${detail.toolName || ""} ${detail.status}`;
+        document.getElementById("runStats").innerHTML = renderRunStats(detail);
+        document.getElementById("runDetail").innerHTML = renderRun(detail);
+        wireCopyButtons(document.getElementById("runDetail"));
+        if (detail.status === "RUNNING" || detail.status === "PENDING") {
+            setTimeout(loadRunDetail, 1500);
+        }
+    }
+
+    function renderRunStats(run) {
+        const steps = run.steps || [];
+        const toolCalls = allToolCalls(run);
+        return `
+            ${statCard("Status", run.status, run.errorMessage || "Current Run")}
+            ${statCard("Steps", steps.length, "Graph nodes")}
+            ${statCard("Model Turns", (run.modelTurns || []).length, `${run.totalModelCalls || 0} recorded`)}
+            ${statCard("Tool Calls", toolCalls.length, `${run.totalToolCalls || 0} recorded`)}
+            ${statCard("Child Runs", (run.childRuns || []).length, "Nested agents")}
+        `;
+    }
+
+    function renderRun(run) {
+        return `
+            ${renderRunOverview(run)}
+            ${renderGraphOverview(run)}
+            ${renderInvocationSnapshot(run)}
+            ${renderStepTimeline(run)}
+            ${renderModelTurnTimeline(run)}
+            ${renderToolCallTable(run)}
+            ${renderChildRuns(run)}
+            ${renderFinalResult(run)}
+        `;
+    }
+
+    function renderRunOverview(run) {
+        return `
+            <section class="record detail-section">
+                <h2>Run Overview ${statusBadge(run.status)}</h2>
+                <dl class="details">
+                    <dt>runId</dt><dd>${html(run.id)} ${copyButton(run.id)}</dd>
+                    <dt>rootRunId</dt><dd>${html(run.rootRunId || "")}</dd>
+                    <dt>parentRunId</dt><dd>${html(run.parentRunId || "")}</dd>
+                    <dt>currentRunId</dt><dd>${html(run.currentRunId || "")}</dd>
+                    <dt>template</dt><dd>${html(run.templateName || "")} <small class="muted">${html(run.templateId || "")}</small></dd>
+                    <dt>tool</dt><dd><code>${html(run.serviceGroup || "")}.${html(run.toolName || "")}</code></dd>
+                    <dt>requestSource</dt><dd>${html(run.requestSource || "")}</dd>
+                    <dt>conversationId</dt><dd>${html(run.conversationId || "")}</dd>
+                    <dt>uploadKey</dt><dd>${html(run.uploadKey || "")}</dd>
+                    <dt>runDepth</dt><dd>${html(run.runDepth)}</dd>
+                    <dt>startedAt</dt><dd>${html(fmtDate(run.startedAt))}</dd>
+                    <dt>finishedAt</dt><dd>${html(fmtDate(run.finishedAt))}</dd>
+                    <dt>errorMessage</dt><dd>${html(run.errorMessage || "")}</dd>
+                </dl>
+            </section>
+        `;
+    }
+
+    function renderGraphOverview(run) {
+        return `
+            <section class="record detail-section">
+                <h2>Graph Overview</h2>
+                <dl class="details">
+                    <dt>graphId</dt><dd>${html(run.graphId || "")}</dd>
+                    <dt>graphVersion</dt><dd>${html(run.graphVersion || "")}</dd>
+                    <dt>modelProvider</dt><dd>${html(run.modelProvider || "")}</dd>
+                    <dt>modelName</dt><dd>${html(run.modelName || "")}</dd>
+                    <dt>graphEvents</dt><dd>${html((run.graphEvents || []).length)}</dd>
+                    <dt>totalModelCalls</dt><dd>${html(run.totalModelCalls || 0)}</dd>
+                    <dt>totalToolCalls</dt><dd>${html(run.totalToolCalls || 0)}</dd>
+                </dl>
+                ${renderGraphEvents(run.graphEvents || [])}
+            </section>
+        `;
+    }
+
+    function renderInvocationSnapshot(run) {
+        return `
+            <section class="record detail-section">
+                <h2>Invocation Snapshot</h2>
+                <pre>${html(pretty(run.invocationSnapshot || run.invocationSnapshotJson || {}))}</pre>
+            </section>
+        `;
+    }
+
+    function renderStepTimeline(run) {
+        const steps = run.steps || [];
+        return `
+            <section class="record detail-section">
+                <h2>Step / Node Timeline</h2>
+                ${steps.length ? `<div class="timeline">${steps.map(renderStepTimelineItem).join("")}</div>` : `<p class="muted">No step records yet.</p>`}
+            </section>
+        `;
+    }
+
+    function renderStepTimelineItem(step) {
+        return `
+            <article class="timeline-item step">
+                <h3>Step ${html(step.stepOrder)} · ${html(step.agentName)} ${statusBadge(step.status)}</h3>
+                <dl class="details compact-details">
+                    <dt>stepRunId</dt><dd>${html(step.id)} ${copyButton(step.id)}</dd>
+                    <dt>graphNodeId</dt><dd>${html(step.graphNodeId || "")}</dd>
+                    <dt>modelName</dt><dd>${html(step.modelName || "")}</dd>
+                    <dt>duration</dt><dd>${html(durationText(step.durationMs))}</dd>
+                    <dt>allowedToolsJson</dt><dd><pre>${html(pretty(step.allowedToolsJson || "[]"))}</pre></dd>
+                    <dt>requiredToolsJson</dt><dd><pre>${html(pretty(step.requiredToolsJson || "[]"))}</pre></dd>
+                    <dt>error</dt><dd>${html(step.errorMessage || "")}</dd>
+                </dl>
+                <details>
+                    <summary>Step input and result</summary>
+                    <h3>instruction</h3>
+                    <pre>${html(pretty(step.instruction || ""))}</pre>
+                    <h3>agentInput</h3>
+                    <pre>${html(pretty(step.agentInput || ""))}</pre>
+                    <h3>stepResult</h3>
+                    <pre>${html(pretty(step.stepResult || ""))}</pre>
+                    <h3>thinkActs</h3>
+                    ${(step.thinkActs || []).map(renderThinkAct).join("") || `<p class="muted">No think-act records.</p>`}
+                </details>
+            </article>
+        `;
+    }
+
+    function renderThinkAct(think) {
+        return `
+            <article class="record think compact-record">
+                <h3>ThinkAct Round ${html(think.roundIndex)} ${statusBadge(think.status)}</h3>
+                <dl class="details compact-details">
+                    <dt>thinkActRecordId</dt><dd>${html(think.id)} ${copyButton(think.id)}</dd>
+                    <dt>actionType</dt><dd>${html(think.actionType || "")}</dd>
+                    <dt>actionSummary</dt><dd>${html(think.actionSummary || "")}</dd>
+                    <dt>toolCalls</dt><dd>${html((think.toolCalls || []).length)}</dd>
+                </dl>
+                <details>
+                    <summary>Model input/output</summary>
+                    <h3>modelInput</h3>
+                    <pre>${html(pretty(think.modelInput || ""))}</pre>
+                    <h3>modelOutput</h3>
+                    <pre>${html(pretty(think.modelOutput || ""))}</pre>
+                    <h3>observation</h3>
+                    <pre>${html(pretty(think.observation || ""))}</pre>
+                </details>
+            </article>
+        `;
+    }
+
+    function renderModelTurnTimeline(run) {
+        const turns = run.modelTurns || [];
+        return `
+            <section class="record detail-section">
+                <h2>Model Turn Timeline</h2>
+                ${turns.length ? `
+                    <div class="table-wrap">
+                        <table class="detail-table">
+                            <thead><tr><th>Round</th><th>Step</th><th>Node</th><th>Model</th><th>Status</th><th>Tool Calls</th><th>Finish</th><th>Duration</th><th>Payload</th></tr></thead>
+                            <tbody>
+                                ${turns.map(turn => `
+                                    <tr>
+                                        <td>${html(turn.roundIndex)}</td>
+                                        <td>${html(turn.stepRunId || "")}</td>
+                                        <td>${html(turn.graphNodeId || "")}</td>
+                                        <td>${html(turn.modelName || "")}</td>
+                                        <td>${statusBadge(turn.status)}</td>
+                                        <td>${html(turn.hasToolCalls)}</td>
+                                        <td>${html(turn.finishReason || "")}</td>
+                                        <td>${html(durationText(turn.durationMs))}</td>
+                                        <td>
+                                            <details>
+                                                <summary>JSON</summary>
+                                                <h3>requestMessagesJson</h3><pre>${html(pretty(turn.requestMessagesJson || ""))}</pre>
+                                                <h3>responseMessageJson</h3><pre>${html(pretty(turn.responseMessageJson || ""))}</pre>
+                                                <h3>tokenUsageJson</h3><pre>${html(pretty(turn.tokenUsageJson || ""))}</pre>
+                                            </details>
+                                        </td>
+                                    </tr>
+                                `).join("")}
+                            </tbody>
+                        </table>
+                    </div>
+                ` : `<p class="muted">No model turns yet.</p>`}
+            </section>
+        `;
+    }
+
+    function renderToolCallTable(run) {
+        const toolCalls = allToolCalls(run);
+        return `
+            <section class="record detail-section">
+                <h2>Tool Call Table</h2>
+                ${toolCalls.length ? `
+                    <div class="table-wrap">
+                        <table class="detail-table">
+                            <thead><tr><th>Tool</th><th>Model Name</th><th>Status</th><th>Duration</th><th>Child Run</th><th>Error</th><th>Input</th><th>Output</th></tr></thead>
+                            <tbody>${toolCalls.map(renderToolCallRow).join("")}</tbody>
+                        </table>
+                    </div>
+                ` : `<p class="muted">No tool calls recorded.</p>`}
+            </section>
+        `;
+    }
+
+    function renderToolCallRow(tool) {
+        return `
+            <tr>
+                <td><code>${html(tool.toolKey)}</code>${tool.terminable ? ` ${statusBadge("terminable")}` : ""}</td>
+                <td>${html(tool.modelToolName || "")}</td>
+                <td>${statusBadge(tool.status)}</td>
+                <td>${html(durationText(tool.durationMs))}</td>
+                <td>${tool.childRunId ? `<a href="/runs/${html(tool.childRunId)}">${html(tool.childRunId)}</a>` : ""}</td>
+                <td>${html(tool.errorMessage || "")}</td>
+                <td><pre>${html(pretty(tool.toolInputJson || tool.argumentsJson || ""))}</pre></td>
+                <td><pre>${html(pretty(tool.toolOutputJson || tool.resultJson || ""))}</pre></td>
+            </tr>
+        `;
+    }
+
+    function renderChildRuns(run) {
+        const children = run.childRuns || [];
+        return `
+            <section class="record detail-section">
+                <h2>Child Runs</h2>
+                ${children.length ? `
+                    <div class="table-wrap">
+                        <table class="detail-table">
+                            <thead><tr><th>Run</th><th>Tool</th><th>Depth</th><th>Status</th><th>ToolCall</th><th>Final Result</th><th>Error</th></tr></thead>
+                            <tbody>
+                                ${children.map(child => `
+                                    <tr>
+                                        <td><a href="/runs/${html(child.id)}">${html(child.id)}</a></td>
+                                        <td><code>${html(child.serviceGroup || "")}.${html(child.toolName || "")}</code></td>
+                                        <td>${html(child.runDepth)}</td>
+                                        <td>${statusBadge(child.status)}</td>
+                                        <td>${html(child.toolCallId || "")}</td>
+                                        <td><pre>${html(pretty(child.finalResult || ""))}</pre></td>
+                                        <td>${html(child.errorMessage || "")}</td>
+                                    </tr>
+                                `).join("")}
+                            </tbody>
+                        </table>
+                    </div>
+                ` : `<p class="muted">No child runs.</p>`}
+            </section>
+        `;
+    }
+
+    function renderFinalResult(run) {
+        return `
+            <section class="record detail-section">
+                <h2>Final Result</h2>
+                ${run.errorMessage ? `<p class="muted">Error: ${html(run.errorMessage)}</p>` : ""}
+                <pre>${html(pretty(run.finalResult || ""))}</pre>
+            </section>
+        `;
+    }
+
+    function renderGraphEvents(events) {
+        if (!events.length) {
+            return `<p class="muted">No graph events yet.</p>`;
+        }
+        return `
+            <div class="timeline">
+                ${events.map(event => `
+                    <article class="timeline-item graph">
+                        <h3>${html(event.graphNodeId || "")} ${html(event.eventType || "")}</h3>
+                        <dl class="details compact-details">
+                            <dt>eventId</dt><dd>${html(event.id)} ${copyButton(event.id)}</dd>
+                            <dt>createdAt</dt><dd>${html(fmtDate(event.createdAt))}</dd>
+                            <dt>checkpointId</dt><dd>${html(event.checkpointId || "")}</dd>
+                            <dt>error</dt><dd>${html(event.errorMessage || "")}</dd>
+                        </dl>
+                        <details>
+                            <summary>State JSON</summary>
+                            <h3>stateBeforeJson</h3><pre>${html(pretty(event.stateBeforeJson || ""))}</pre>
+                            <h3>stateDeltaJson</h3><pre>${html(pretty(event.stateDeltaJson || ""))}</pre>
+                            <h3>stateAfterJson</h3><pre>${html(pretty(event.stateAfterJson || ""))}</pre>
+                        </details>
+                    </article>
+                `).join("")}
+            </div>
+        `;
+    }
+
+    function allToolCalls(run) {
+        if (Array.isArray(run.toolCalls) && run.toolCalls.length) {
+            return run.toolCalls;
+        }
+        return (run.steps || [])
+            .flatMap(step => step.thinkActs || [])
+            .flatMap(think => think.toolCalls || []);
+    }
+
+    function durationText(value) {
+        return value === null || value === undefined ? "" : `${value} ms`;
+    }
+
     async function start() {
         try {
             if (page === "home") await initHome();
