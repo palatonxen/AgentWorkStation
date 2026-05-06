@@ -6,6 +6,7 @@ import com.example.minilynxe.publish.dto.PublishAgentRequest;
 import com.example.minilynxe.template.FuncAgentStep;
 import com.example.minilynxe.template.FuncAgentTemplate;
 import com.example.minilynxe.template.FuncAgentTemplateRepository;
+import com.example.minilynxe.template.ToolChoicePolicy;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -102,21 +103,27 @@ public class SampleDataInitializer implements ApplicationRunner {
                 "主题识别 Agent",
                 "识别用户输入文章的主题、体裁和核心问题。",
                 "文章主题和摘要方向。",
-                List.of()
+                List.of(),
+                List.of(),
+                ToolChoicePolicy.FORBIDDEN
         ));
         template.addStep(step(
                 2,
                 "观点提取 Agent",
                 "提取文章中的核心观点、事实和可复用的 JSON 结构。",
                 "核心观点列表和结构化信息。",
-                List.of("builtin.observationTool", "builtin.extractJsonTool")
+                List.of("builtin.observationTool", "builtin.extractJsonTool"),
+                List.of(),
+                ToolChoicePolicy.AUTO
         ));
         template.addStep(step(
                 3,
                 "报告生成 Agent",
                 "基于前序结果生成 Markdown 总结报告；如果最终答案已完成，调用 terminateTool。",
                 "最终 Markdown 报告。",
-                List.of("builtin.markdownTool", "builtin.terminateTool")
+                List.of("builtin.markdownTool", "builtin.terminateTool"),
+                List.of("builtin.terminateTool"),
+                ToolChoicePolicy.TERMINATE_REQUIRED
         ));
         return template;
     }
@@ -132,21 +139,27 @@ public class SampleDataInitializer implements ApplicationRunner {
                 "问题理解 Agent",
                 "理解用户的计算问题，确认需要计算的表达式和输出目标。",
                 "问题理解结果。",
-                List.of()
+                List.of(),
+                List.of(),
+                ToolChoicePolicy.FORBIDDEN
         ));
         template.addStep(step(
                 2,
                 "计算 Agent",
                 "使用安全计算工具完成四则运算。",
                 "计算结果。",
-                List.of("builtin.calculatorTool")
+                List.of("builtin.calculatorTool"),
+                List.of("builtin.calculatorTool"),
+                ToolChoicePolicy.REQUIRED_ALL
         ));
         template.addStep(step(
                 3,
                 "答案生成 Agent",
                 "整合前序结果并调用 terminateTool 输出最终答案。",
                 "最终答案。",
-                List.of("builtin.terminateTool")
+                List.of("builtin.terminateTool"),
+                List.of("builtin.terminateTool"),
+                ToolChoicePolicy.TERMINATE_REQUIRED
         ));
         return template;
     }
@@ -158,12 +171,26 @@ public class SampleDataInitializer implements ApplicationRunner {
             String expectedOutput,
             List<String> allowedToolKeys
     ) {
+        return step(stepOrder, agentName, instruction, expectedOutput, allowedToolKeys, List.of(), ToolChoicePolicy.AUTO);
+    }
+
+    private FuncAgentStep step(
+            int stepOrder,
+            String agentName,
+            String instruction,
+            String expectedOutput,
+            List<String> allowedToolKeys,
+            List<String> requiredToolKeys,
+            ToolChoicePolicy toolChoicePolicy
+    ) {
         FuncAgentStep step = new FuncAgentStep();
         step.setStepOrder(stepOrder);
         step.setAgentName(agentName);
         step.setInstruction(instruction);
         step.setExpectedOutput(expectedOutput);
         step.setAllowedToolKeys(allowedToolKeys);
+        step.setRequiredToolKeys(requiredToolKeys);
+        step.setToolChoicePolicy(toolChoicePolicy);
         return step;
     }
 }

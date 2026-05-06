@@ -19,6 +19,16 @@ public class ToolContextFactory {
             ThinkActRecord thinkAct,
             ToolIdentity identity
     ) {
+        return create(context, stepRun, thinkAct, identity, null);
+    }
+
+    public ToolContext create(
+            MiniExecutionContext context,
+            StepRunRecord stepRun,
+            ThinkActRecord thinkAct,
+            ToolIdentity identity,
+            Map<String, Object> graphSignal
+    ) {
         Map<String, Object> values = new LinkedHashMap<>();
         putIfPresent(values, ToolContextKeys.RUN_ID, context.getRunId());
         putIfPresent(values, ToolContextKeys.ROOT_RUN_ID, context.getRootRunId());
@@ -35,6 +45,7 @@ public class ToolContextFactory {
         putIfPresent(values, ToolContextKeys.PUBLISHED_AGENT_ID, context.getPublishedAgentId());
         putIfPresent(values, ToolContextKeys.SERVICE_GROUP, identity == null ? null : identity.serviceGroup());
         putIfPresent(values, ToolContextKeys.TOOL_NAME, identity == null ? null : identity.toolName());
+        putIfPresent(values, ToolContextKeys.GRAPH_SIGNAL, graphSignal);
         return new ToolContext(values);
     }
 

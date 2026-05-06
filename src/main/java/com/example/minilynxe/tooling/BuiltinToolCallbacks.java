@@ -22,6 +22,7 @@ public class BuiltinToolCallbacks {
     private final CalculatorTools calculatorTools;
     private final TerminateTools terminateTools;
     private final MockMcpTools mockMcpTools;
+    private final FuncAgentToolCallback funcAgentToolCallback;
 
     public BuiltinToolCallbacks(
             ToolKeyMapper toolKeyMapper,
@@ -30,7 +31,8 @@ public class BuiltinToolCallbacks {
             JsonTools jsonTools,
             CalculatorTools calculatorTools,
             TerminateTools terminateTools,
-            MockMcpTools mockMcpTools
+            MockMcpTools mockMcpTools,
+            FuncAgentToolCallback funcAgentToolCallback
     ) {
         this.toolKeyMapper = toolKeyMapper;
         this.observationTools = observationTools;
@@ -39,6 +41,7 @@ public class BuiltinToolCallbacks {
         this.calculatorTools = calculatorTools;
         this.terminateTools = terminateTools;
         this.mockMcpTools = mockMcpTools;
+        this.funcAgentToolCallback = funcAgentToolCallback;
     }
 
     public List<RegisteredCallback> callbacks() {
@@ -126,7 +129,15 @@ public class BuiltinToolCallbacks {
                                                 mockMcpTools.searchTool(args.query(), context))
                                 .description("Return a deterministic mock search result for learning and tests.")
                                 .inputType(QueryArgs.class)
-                                .build())
+                                .build()),
+                callback(identity(
+                                FuncAgentToolCallback.TOOL_KEY,
+                                "builtin",
+                                "callFuncAgentTool",
+                                "Call a published Func-Agent by serviceGroup and toolName.",
+                                false
+                        ),
+                        funcAgentToolCallback)
         );
     }
 

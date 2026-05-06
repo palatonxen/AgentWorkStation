@@ -4,6 +4,7 @@ public record AgentInvocationResult(
         String finalText,
         int modelCallCount,
         int toolCallCount,
-        boolean terminableToolCalled
+        boolean terminableToolCalled,
+        String terminationFinalAnswer
 ) {
 }

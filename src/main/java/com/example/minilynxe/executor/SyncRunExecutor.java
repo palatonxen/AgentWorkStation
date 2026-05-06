@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Map;
 
 @Service
+@Deprecated(forRemoval = false)
 public class SyncRunExecutor {
 
     private final AgentRunRepository agentRunRepository;

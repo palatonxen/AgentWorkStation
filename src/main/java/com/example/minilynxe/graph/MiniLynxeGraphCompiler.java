@@ -2,12 +2,14 @@ package com.example.minilynxe.graph;
 
 import com.alibaba.cloud.ai.graph.KeyStrategy;
 import com.alibaba.cloud.ai.graph.StateGraph;
+import com.alibaba.cloud.ai.graph.action.AsyncEdgeAction;
 import com.example.minilynxe.template.FuncAgentStep;
 import com.example.minilynxe.template.FuncAgentTemplate;
 import org.springframework.stereotype.Component;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Component
@@ -63,10 +65,17 @@ public class MiniLynxeGraphCompiler {
                 stateGraph.addEdge(StateGraph.START, definition.finalNodeId());
             } else {
                 stateGraph.addEdge(StateGraph.START, stepNodes.get(0).nodeId());
-                for (int i = 0; i < stepNodes.size() - 1; i++) {
-                    stateGraph.addEdge(stepNodes.get(i).nodeId(), stepNodes.get(i + 1).nodeId());
+                for (int i = 0; i < stepNodes.size(); i++) {
+                    stateGraph.addConditionalEdges(
+                            stepNodes.get(i).nodeId(),
+                            AsyncEdgeAction.edge_async(state ->
+                                    state.value(GraphStateKeys.FINISHED, false) ? "end" : "next"),
+                            Map.of(
+                                    "end", StateGraph.END,
+                                    "next", nextNodeId(definition, stepNodes, i)
+                            )
+                    );
                 }
-                stateGraph.addEdge(stepNodes.get(stepNodes.size() - 1).nodeId(), definition.finalNodeId());
             }
             stateGraph.addEdge(definition.finalNodeId(), StateGraph.END);
         } catch (Exception exception) {
@@ -82,6 +91,15 @@ public class MiniLynxeGraphCompiler {
             throw new IllegalArgumentException("stepOrder is required");
         }
         return "step_" + order;
+    }
+
+    private String nextNodeId(TemplateGraphDefinition definition,
+                              List<TemplateGraphDefinition.StepNodeDefinition> stepNodes,
+                              int currentIndex) {
+        if (currentIndex >= stepNodes.size() - 1) {
+            return definition.finalNodeId();
+        }
+        return stepNodes.get(currentIndex + 1).nodeId();
     }
 
     private String graphId(FuncAgentTemplate template) {

@@ -37,6 +37,7 @@ public record RunDetailResponse(
         List<StepRunRecordResponse> steps,
         List<GraphEventRecordResponse> graphEvents,
         List<ModelTurnRecordResponse> modelTurns,
-        List<ToolCallRecordResponse> toolCalls
+        List<ToolCallRecordResponse> toolCalls,
+        List<ChildRunResponse> childRuns
 ) {
 }

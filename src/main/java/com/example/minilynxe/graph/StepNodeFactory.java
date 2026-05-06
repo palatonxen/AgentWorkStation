@@ -11,9 +11,13 @@ import com.example.minilynxe.recorder.GraphEventRecord;
 import com.example.minilynxe.recorder.RunRecordContext;
 import com.example.minilynxe.recorder.RunStatus;
 import com.example.minilynxe.recorder.StepRunRecord;
+import com.example.minilynxe.recorder.ToolCallRecord;
+import com.example.minilynxe.recorder.ToolCallRecordRepository;
 import com.example.minilynxe.runtime.InvocationSnapshot;
 import com.example.minilynxe.runtime.RequestSource;
 import com.example.minilynxe.template.FuncAgentStep;
+import com.example.minilynxe.template.ToolChoicePolicy;
+import com.example.minilynxe.tool.TerminateTools;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -29,17 +33,20 @@ public class StepNodeFactory {
 
     private final ExecutionRecorder executionRecorder;
     private final AgentRunRepository agentRunRepository;
+    private final ToolCallRecordRepository toolCallRecordRepository;
     private final StepAgentFactory stepAgentFactory;
     private final ObjectMapper objectMapper;
 
     public StepNodeFactory(
             ExecutionRecorder executionRecorder,
             AgentRunRepository agentRunRepository,
+            ToolCallRecordRepository toolCallRecordRepository,
             StepAgentFactory stepAgentFactory,
             ObjectMapper objectMapper
     ) {
         this.executionRecorder = executionRecorder;
         this.agentRunRepository = agentRunRepository;
+        this.toolCallRecordRepository = toolCallRecordRepository;
         this.stepAgentFactory = stepAgentFactory;
         this.objectMapper = objectMapper;
     }
@@ -75,6 +82,7 @@ public class StepNodeFactory {
                     step,
                     runRecordContext(state)
             );
+            Map<String, Object> graphSignal = new LinkedHashMap<>();
             AgentInvocationResult result;
             try {
                 result = stepAgentFactory.invokeStepAgent(
@@ -83,8 +91,10 @@ public class StepNodeFactory {
                         stepRun,
                         nodeId,
                         snapshot,
-                        nodeInput(state, step)
+                        nodeInput(state, step),
+                        graphSignal
                 );
+                validateToolChoicePolicy(step, stepRun);
                 executionRecorder.finishStep(stepRun, result.finalText());
             } catch (RuntimeException exception) {
                 executionRecorder.failStep(stepRun, messageOf(exception));
@@ -116,6 +126,17 @@ public class StepNodeFactory {
             }
             if (result.terminableToolCalled()) {
                 delta.put(GraphStateKeys.FINISHED, true);
+                String terminationFinalAnswer = result.terminationFinalAnswer();
+                if (StringUtils.hasText(terminationFinalAnswer)) {
+                    delta.put(GraphStateKeys.FINAL_RESULT, terminationFinalAnswer);
+                }
+            }
+            if (Boolean.TRUE.equals(graphSignal.get(GraphStateKeys.FINISHED))) {
+                delta.put(GraphStateKeys.FINISHED, true);
+            }
+            Object signaledFinalResult = graphSignal.get(GraphStateKeys.FINAL_RESULT);
+            if (signaledFinalResult != null && StringUtils.hasText(String.valueOf(signaledFinalResult))) {
+                delta.put(GraphStateKeys.FINAL_RESULT, String.valueOf(signaledFinalResult));
             }
 
             finishEvent(event, delta, mergeState(state.data(), delta), null);
@@ -135,9 +156,6 @@ public class StepNodeFactory {
             delta.put(GraphStateKeys.FINISHED, true);
             delta.put(GraphStateKeys.FINAL_RESULT, finalResult);
             finishEvent(event, delta, mergeState(state.data(), delta), null);
-            agentRunRepository.findById(valueAsString(state, GraphStateKeys.RUN_ID))
-                    .filter(run -> run.getStatus() != RunStatus.COMPLETED && run.getStatus() != RunStatus.FAILED)
-                    .ifPresent(run -> executionRecorder.finishRun(run, finalResult));
             return delta;
         } catch (RuntimeException exception) {
             failEvent(event, Map.of(GraphStateKeys.ERROR, messageOf(exception)), state.data(), exception);
@@ -298,6 +316,41 @@ public class StepNodeFactory {
             return existing;
         }
         return "template graph completed";
+    }
+
+    private void validateToolChoicePolicy(FuncAgentStep step, StepRunRecord stepRun) {
+        ToolChoicePolicy policy = step.getToolChoicePolicy() == null
+                ? ToolChoicePolicy.AUTO
+                : step.getToolChoicePolicy();
+        List<ToolCallRecord> toolCalls = toolCallRecordRepository.findByStepRunIdOrderByCalledAtAsc(stepRun.getId());
+        List<String> completedToolKeys = toolCalls.stream()
+                .filter(toolCall -> toolCall.getStatus() == RunStatus.COMPLETED)
+                .map(ToolCallRecord::getToolKey)
+                .toList();
+        List<String> requiredToolKeys = step.getRequiredToolKeys() == null ? List.of() : step.getRequiredToolKeys();
+
+        if (policy == ToolChoicePolicy.FORBIDDEN && !toolCalls.isEmpty()) {
+            throw new IllegalStateException("Tool policy FORBIDDEN was violated by tool call: "
+                    + toolCalls.get(0).getToolKey());
+        }
+        if (policy == ToolChoicePolicy.REQUIRED_ANY && completedToolKeys.stream().noneMatch(requiredToolKeys::contains)) {
+            throw new IllegalStateException("Tool policy REQUIRED_ANY was not satisfied. Required one of: "
+                    + requiredToolKeys);
+        }
+        if (policy == ToolChoicePolicy.REQUIRED_ALL && !completedToolKeys.containsAll(requiredToolKeys)) {
+            throw new IllegalStateException("Tool policy REQUIRED_ALL was not satisfied. Required all: "
+                    + requiredToolKeys + ", called: " + completedToolKeys);
+        }
+        if (policy == ToolChoicePolicy.TERMINATE_REQUIRED && !hasCompletedTerminableTool(toolCalls)) {
+            throw new IllegalStateException("Tool policy TERMINATE_REQUIRED was not satisfied. "
+                    + TerminateTools.TOOL_KEY + " must be called successfully.");
+        }
+    }
+
+    private boolean hasCompletedTerminableTool(List<ToolCallRecord> toolCalls) {
+        return toolCalls.stream()
+                .anyMatch(toolCall -> toolCall.getStatus() == RunStatus.COMPLETED
+                        && Boolean.TRUE.equals(toolCall.getTerminable()));
     }
 
     private String writeJson(Object value) {

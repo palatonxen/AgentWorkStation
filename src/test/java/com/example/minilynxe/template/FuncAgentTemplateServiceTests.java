@@ -40,6 +40,8 @@ class FuncAgentTemplateServiceTests {
         assertThat(queried.id()).isEqualTo(created.id());
         assertThat(queried.steps().get(0).agentName()).isEqualTo("First Service Agent");
         assertThat(queried.steps().get(1).allowedToolKeys()).containsExactly("builtin.calculatorTool");
+        assertThat(queried.steps().get(1).requiredToolKeys()).containsExactly("builtin.calculatorTool");
+        assertThat(queried.steps().get(1).toolChoicePolicy()).isEqualTo("REQUIRED_ALL");
     }
 
     @Test
@@ -94,7 +96,8 @@ class FuncAgentTemplateServiceTests {
                 "Service output",
                 2,
                 List.of(
-                        step(2, "Second Service Agent", "Calculate something", List.of("builtin.calculatorTool")),
+                        step(2, "Second Service Agent", "Calculate something", List.of("builtin.calculatorTool"),
+                                List.of("builtin.calculatorTool"), "REQUIRED_ALL"),
                         step(1, "First Service Agent", "Observe input", List.of("builtin.observationTool"))
                 )
         );
@@ -112,7 +115,31 @@ class FuncAgentTemplateServiceTests {
                 instruction,
                 "qwen-plus",
                 "Expected output",
-                allowedToolKeys
+                allowedToolKeys,
+                List.of(),
+                "AUTO",
+                null
+        );
+    }
+
+    private StepRequest step(
+            int stepOrder,
+            String agentName,
+            String instruction,
+            List<String> allowedToolKeys,
+            List<String> requiredToolKeys,
+            String toolChoicePolicy
+    ) {
+        return new StepRequest(
+                stepOrder,
+                agentName,
+                instruction,
+                "qwen-plus",
+                "Expected output",
+                allowedToolKeys,
+                requiredToolKeys,
+                toolChoicePolicy,
+                "{\"type\":\"text\"}"
         );
     }
 }

@@ -153,7 +153,7 @@ public class ExecutionRecorder {
         stepRun.setGraphNodeId("step-" + step.getStepOrder());
         stepRun.setAgentType("FUNC_AGENT_STEP");
         stepRun.setAllowedToolsJson(writeJson(step.getAllowedToolKeys() == null ? List.of() : step.getAllowedToolKeys()));
-        stepRun.setRequiredToolsJson(writeJson(List.of()));
+        stepRun.setRequiredToolsJson(writeJson(step.getRequiredToolKeys() == null ? List.of() : step.getRequiredToolKeys()));
         stepRun.setAgentInput(context == null ? null : context.agentInput());
         stepRun.setStatus(RunStatus.RUNNING);
         return stepRunRecordRepository.save(stepRun);
@@ -410,6 +410,7 @@ public class ExecutionRecorder {
 
     @Transactional
     public ToolCallRecord finishToolCall(ToolCallRecord toolCall, String resultJson) {
+        preserveChildRunId(toolCall);
         toolCall.setResultJson(resultJson);
         toolCall.setToolOutputJson(resultJson);
         toolCall.setStatus(RunStatus.COMPLETED);
@@ -420,10 +421,19 @@ public class ExecutionRecorder {
 
     @Transactional
     public ToolCallRecord failToolCall(ToolCallRecord toolCall, String errorMessage) {
+        preserveChildRunId(toolCall);
         toolCall.setErrorMessage(errorMessage);
         toolCall.setStatus(RunStatus.FAILED);
         toolCall.setFinishedAt(LocalDateTime.now());
         toolCall.setDurationMs(durationMs(toolCall.getCalledAt(), toolCall.getFinishedAt()));
+        return toolCallRecordRepository.save(toolCall);
+    }
+
+    @Transactional
+    public ToolCallRecord attachChildRun(String toolCallRecordId, String childRunId) {
+        ToolCallRecord toolCall = toolCallRecordRepository.findById(toolCallRecordId)
+                .orElseThrow(() -> new IllegalArgumentException("Tool call record not found: " + toolCallRecordId));
+        toolCall.setChildRunId(childRunId);
         return toolCallRecordRepository.save(toolCall);
     }
 
@@ -447,6 +457,15 @@ public class ExecutionRecorder {
         toolCall.setTerminable(terminable == null ? false : terminable);
         toolCall.setStatus(RunStatus.RUNNING);
         return toolCall;
+    }
+
+    private void preserveChildRunId(ToolCallRecord toolCall) {
+        if (toolCall == null || toolCall.getChildRunId() != null || toolCall.getId() == null) {
+            return;
+        }
+        toolCallRecordRepository.findById(toolCall.getId())
+                .map(ToolCallRecord::getChildRunId)
+                .ifPresent(toolCall::setChildRunId);
     }
 
     private Long durationMs(LocalDateTime startedAt, LocalDateTime finishedAt) {

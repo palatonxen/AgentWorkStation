@@ -4,6 +4,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 @Service
+@Deprecated(forRemoval = false)
 public class AsyncRunExecutor {
 
     private final SyncRunExecutor syncRunExecutor;

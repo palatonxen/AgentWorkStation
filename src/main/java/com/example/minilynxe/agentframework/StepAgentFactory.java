@@ -8,6 +8,8 @@ import com.example.minilynxe.recorder.StepRunRecord;
 import com.example.minilynxe.runtime.InvocationSnapshot;
 import com.example.minilynxe.runtime.MiniExecutionContext;
 import com.example.minilynxe.template.FuncAgentStep;
+import com.example.minilynxe.tool.TerminateTools;
+import com.example.minilynxe.tooling.FuncAgentToolCallback;
 import com.example.minilynxe.tooling.MiniToolCallbackRegistry;
 import com.example.minilynxe.tooling.RecordingToolCallback;
 import com.example.minilynxe.tooling.ToolContextFactory;
@@ -74,6 +76,14 @@ public class StepAgentFactory {
         List<String> allowedToolKeys = step.getAllowedToolKeys() == null ? List.of() : List.copyOf(step.getAllowedToolKeys());
         ToolCallback[] callbacks = toolCallbackRegistry.resolveCallbacks(allowedToolKeys);
         String instruction = instructionBuilder.build(step);
+        if (allowedToolKeys.contains(TerminateTools.TOOL_KEY)) {
+            instruction = instruction + "\nIf this step asks for termination or a final answer, a native terminateTool call is mandatory. "
+                    + "Do not answer directly instead of calling terminateTool.";
+        }
+        if (allowedToolKeys.contains(FuncAgentToolCallback.TOOL_KEY)) {
+            instruction = instruction + "\nIf this step asks to call another Func-Agent, a native callFuncAgentTool call is mandatory. "
+                    + "Do not answer directly instead of calling callFuncAgentTool.";
+        }
         String model = StringUtils.hasText(step.getModelName()) ? step.getModelName().trim() : runtimeProperties.defaultModel();
         ReactAgent frameworkAgent = miniLynxeAgentFactory.createReactAgent(
                 step.getAgentName(),
@@ -102,6 +112,18 @@ public class StepAgentFactory {
             InvocationSnapshot snapshot,
             String userInput
     ) {
+        return invokeStepAgent(agent, run, stepRun, graphNodeId, snapshot, userInput, null);
+    }
+
+    public AgentInvocationResult invokeStepAgent(
+            StepAgent agent,
+            AgentRun run,
+            StepRunRecord stepRun,
+            String graphNodeId,
+            InvocationSnapshot snapshot,
+            String userInput,
+            Map<String, Object> graphSignal
+    ) {
         MiniExecutionContext context = executionContext(run, snapshot);
         List<ToolCallback> callbacks = recordingCallbacks(agent.allowedToolKeys(), agent.toolCallbacks());
         List<Message> messages = List.of(
@@ -124,7 +146,15 @@ public class StepAgentFactory {
                     agent.modelName(),
                     writeJson(formatMessages(messages))
             );
-            Prompt prompt = prompt(messages, agent.modelName(), callbacks, context, stepRun, primaryTool(agent.allowedToolKeys()));
+            Prompt prompt = prompt(
+                    messages,
+                    agent.modelName(),
+                    callbacks,
+                    context,
+                    stepRun,
+                    primaryTool(agent.allowedToolKeys()),
+                    graphSignal
+            );
             response = chatModel.call(prompt);
             modelCallCount++;
             executionRecorder.incrementModelCallCount(run);
@@ -150,6 +180,19 @@ public class StepAgentFactory {
             terminableToolCalled = terminableToolCalled || hasTerminableToolCall(response);
 
             ToolExecutionResult toolExecutionResult = toolCallingManager.executeToolCalls(prompt, response);
+            if (terminableToolCalled) {
+                String finalAnswer = signalText(graphSignal, "finalResult");
+                if (!StringUtils.hasText(finalAnswer)) {
+                    throw new IllegalStateException("terminateTool did not provide finalAnswer");
+                }
+                return new AgentInvocationResult(
+                        finalAnswer,
+                        modelCallCount,
+                        toolCallCount,
+                        true,
+                        finalAnswer
+                );
+            }
             messages = toolExecutionResult.conversationHistory();
             roundIndex++;
         }
@@ -158,7 +201,7 @@ public class StepAgentFactory {
             throw new IllegalStateException("Exceeded max tool calling rounds: " + agent.maxRounds());
         }
 
-        return new AgentInvocationResult(responseText(response), modelCallCount, toolCallCount, terminableToolCalled);
+        return new AgentInvocationResult(responseText(response), modelCallCount, toolCallCount, terminableToolCalled, null);
     }
 
     private Prompt prompt(
@@ -167,9 +210,10 @@ public class StepAgentFactory {
             List<ToolCallback> callbacks,
             MiniExecutionContext context,
             StepRunRecord stepRun,
-            ToolIdentity primaryTool
+            ToolIdentity primaryTool,
+            Map<String, Object> graphSignal
     ) {
-        ToolContext toolContext = toolContextFactory.create(context, stepRun, null, primaryTool);
+        ToolContext toolContext = toolContextFactory.create(context, stepRun, null, primaryTool, graphSignal);
         ToolCallingChatOptions chatOptions = ToolCallingChatOptions.builder()
                 .model(model)
                 .toolCallbacks(callbacks)
@@ -177,6 +221,14 @@ public class StepAgentFactory {
                 .toolContext(toolContext.getContext())
                 .build();
         return new Prompt(messages, chatOptions);
+    }
+
+    private String signalText(Map<String, Object> graphSignal, String key) {
+        if (graphSignal == null) {
+            return null;
+        }
+        Object value = graphSignal.get(key);
+        return value == null ? null : String.valueOf(value);
     }
 
     private MiniExecutionContext executionContext(AgentRun run, InvocationSnapshot snapshot) {

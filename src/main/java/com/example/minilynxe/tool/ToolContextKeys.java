@@ -15,6 +15,8 @@ public final class ToolContextKeys {
     public static final String CONVERSATION_ID = "conversationId";
     public static final String UPLOAD_KEY = "uploadKey";
     public static final String PUBLISHED_AGENT_ID = "publishedAgentId";
+    public static final String GRAPH_SIGNAL = "graphSignal";
+    public static final String TOOL_CALL_RECORD_ID = "toolCallRecordId";
 
     private ToolContextKeys() {
     }

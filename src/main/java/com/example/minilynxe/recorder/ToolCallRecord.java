@@ -58,6 +58,9 @@ public class ToolCallRecord {
     @Column(length = 4000)
     private String errorMessage;
 
+    @Column(length = 100)
+    private String childRunId;
+
     @Column(nullable = false)
     private Boolean terminable = false;
 
@@ -194,6 +197,14 @@ public class ToolCallRecord {
 
     public void setErrorMessage(String errorMessage) {
         this.errorMessage = errorMessage;
+    }
+
+    public String getChildRunId() {
+        return childRunId;
+    }
+
+    public void setChildRunId(String childRunId) {
+        this.childRunId = childRunId;
     }
 
     public Boolean getTerminable() {

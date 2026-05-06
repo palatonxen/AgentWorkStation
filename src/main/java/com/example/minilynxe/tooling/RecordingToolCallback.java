@@ -10,6 +10,7 @@ import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
 import org.springframework.util.StringUtils;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class RecordingToolCallback implements ToolCallback {
@@ -60,9 +61,13 @@ public class RecordingToolCallback implements ToolCallback {
                 writeJson(toolContext == null ? Map.of() : toolContext.getContext()),
                 identity.terminable()
         );
+        ToolContext effectiveToolContext = withContextValue(toolContext, ToolContextKeys.TOOL_CALL_RECORD_ID, record.getId());
 
         try {
-            String result = delegate.call(toolInput, toolContext);
+            String result = delegate.call(toolInput, effectiveToolContext);
+            if (identity.terminable()) {
+                handleTerminableResult(result, effectiveToolContext);
+            }
             executionRecorder.finishToolCall(record, writeJson(Map.of("result", result == null ? "" : result)));
             return result;
         } catch (Exception exception) {
@@ -72,6 +77,25 @@ public class RecordingToolCallback implements ToolCallback {
             executionRecorder.failToolCall(record, errorMessage);
             throw exception;
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void handleTerminableResult(String result, ToolContext toolContext) {
+        if (!StringUtils.hasText(result)) {
+            throw new IllegalArgumentException("finalAnswer is required for terminateTool");
+        }
+        Map<String, Object> graphSignal = null;
+        if (toolContext != null && toolContext.getContext() != null) {
+            Object value = toolContext.getContext().get(ToolContextKeys.GRAPH_SIGNAL);
+            if (value instanceof Map<?, ?> map) {
+                graphSignal = (Map<String, Object>) map;
+            }
+        }
+        if (graphSignal == null) {
+            graphSignal = new LinkedHashMap<>();
+        }
+        graphSignal.put("finished", true);
+        graphSignal.put("finalResult", result.trim());
     }
 
     private String requiredContextValue(ToolContext toolContext, String key) {
@@ -88,6 +112,17 @@ public class RecordingToolCallback implements ToolCallback {
         }
         Object value = toolContext.getContext().get(key);
         return value == null ? null : String.valueOf(value);
+    }
+
+    private ToolContext withContextValue(ToolContext toolContext, String key, Object value) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        if (toolContext != null && toolContext.getContext() != null) {
+            values.putAll(toolContext.getContext());
+        }
+        if (value != null) {
+            values.put(key, value);
+        }
+        return new ToolContext(values);
     }
 
     private String writeJson(Object value) {

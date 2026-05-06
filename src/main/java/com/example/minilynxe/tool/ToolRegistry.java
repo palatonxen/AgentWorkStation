@@ -1,6 +1,7 @@
 package com.example.minilynxe.tool;
 
 import com.example.minilynxe.exception.ToolNotFoundException;
+import com.example.minilynxe.tooling.FuncAgentToolCallback;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -19,7 +20,8 @@ public class ToolRegistry {
             JsonTools jsonTools,
             CalculatorTools calculatorTools,
             TerminateTools terminateTools,
-            MockMcpTools mockMcpTools
+            MockMcpTools mockMcpTools,
+            FuncAgentToolCallback funcAgentToolCallback
     ) {
         register(ObservationTools.TOOL_KEY, "builtin", "observationTool",
                 "Record a visible observation for the current agent step.", false, true, observationTools);
@@ -33,6 +35,8 @@ public class ToolRegistry {
                 "Return the final answer and mark the workflow as ready to terminate.", true, true, terminateTools);
         register(MockMcpTools.TOOL_KEY, "mockMcp", "searchTool",
                 "Return a deterministic mock search result for learning and tests.", false, true, mockMcpTools);
+        register(FuncAgentToolCallback.TOOL_KEY, "builtin", "callFuncAgentTool",
+                "Call a published Func-Agent by serviceGroup and toolName.", false, true, funcAgentToolCallback);
     }
 
     /**

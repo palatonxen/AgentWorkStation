@@ -7,4 +7,6 @@ import java.util.List;
 public interface ToolCallRecordRepository extends JpaRepository<ToolCallRecord, String> {
 
     List<ToolCallRecord> findByRunIdOrderByCalledAtAsc(String runId);
+
+    List<ToolCallRecord> findByStepRunIdOrderByCalledAtAsc(String stepRunId);
 }

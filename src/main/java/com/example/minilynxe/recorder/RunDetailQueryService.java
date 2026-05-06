@@ -1,6 +1,7 @@
 package com.example.minilynxe.recorder;
 
 import com.example.minilynxe.exception.NotFoundException;
+import com.example.minilynxe.recorder.dto.ChildRunResponse;
 import com.example.minilynxe.recorder.dto.GraphEventRecordResponse;
 import com.example.minilynxe.recorder.dto.ModelTurnRecordResponse;
 import com.example.minilynxe.recorder.dto.RunDetailResponse;
@@ -51,6 +52,7 @@ public class RunDetailQueryService {
         List<ToolCallRecord> toolCalls = toolCallRecordRepository.findByRunIdOrderByCalledAtAsc(runId);
         List<ModelTurnRecord> modelTurns = modelTurnRecordRepository.findByRunIdOrderByRoundIndexAscStartedAtAsc(runId);
         List<GraphEventRecord> graphEvents = graphEventRecordRepository.findByRunIdOrderByCreatedAtAsc(runId);
+        List<AgentRun> childRuns = agentRunRepository.findByParentRunIdOrderByStartedAtAsc(runId);
 
         Map<String, List<ToolCallRecord>> toolCallsByThinkActId = toolCalls.stream()
                 .filter(toolCall -> toolCall.getThinkActRecordId() != null)
@@ -68,7 +70,8 @@ public class RunDetailQueryService {
                 stepResponses,
                 graphEvents.stream().map(this::toGraphEventResponse).toList(),
                 modelTurns.stream().map(this::toModelTurnResponse).toList(),
-                toolCalls.stream().map(this::toToolCallResponse).toList()
+                toolCalls.stream().map(this::toToolCallResponse).toList(),
+                childRuns.stream().map(this::toChildRunResponse).toList()
         );
     }
 
@@ -151,6 +154,7 @@ public class RunDetailQueryService {
                 toolCall.getToolOutputJson(),
                 toolCall.getToolContextJson(),
                 toolCall.getErrorMessage(),
+                toolCall.getChildRunId(),
                 toolCall.getTerminable(),
                 toolCall.getStatus(),
                 toolCall.getCalledAt(),
@@ -195,12 +199,31 @@ public class RunDetailQueryService {
         );
     }
 
+    private ChildRunResponse toChildRunResponse(AgentRun run) {
+        return new ChildRunResponse(
+                run.getId(),
+                run.getRootRunId(),
+                run.getParentRunId(),
+                run.getCurrentRunId(),
+                run.getRunDepth(),
+                run.getServiceGroup(),
+                run.getToolName(),
+                run.getToolCallId(),
+                run.getStatus(),
+                run.getFinalResult(),
+                run.getErrorMessage(),
+                run.getStartedAt(),
+                run.getFinishedAt()
+        );
+    }
+
     private RunDetailResponse toRunResponse(
             AgentRun run,
             List<StepRunRecordResponse> steps,
             List<GraphEventRecordResponse> graphEvents,
             List<ModelTurnRecordResponse> modelTurns,
-            List<ToolCallRecordResponse> toolCalls
+            List<ToolCallRecordResponse> toolCalls,
+            List<ChildRunResponse> childRuns
     ) {
         return new RunDetailResponse(
                 run.getId(),
@@ -234,7 +257,8 @@ public class RunDetailQueryService {
                 steps,
                 graphEvents,
                 modelTurns,
-                toolCalls
+                toolCalls,
+                childRuns
         );
     }
 }

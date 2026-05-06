@@ -25,6 +25,7 @@ public class ToolKeyMapper {
         register(CalculatorTools.TOOL_KEY, "calculatorTool");
         register(TerminateTools.TOOL_KEY, "terminateTool");
         register(MockMcpTools.TOOL_KEY, "mockMcp_searchTool");
+        register(FuncAgentToolCallback.TOOL_KEY, FuncAgentToolCallback.MODEL_TOOL_NAME);
     }
 
     public String toModelToolName(String toolKey) {

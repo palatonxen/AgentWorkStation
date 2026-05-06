@@ -18,6 +18,7 @@ public record ToolCallRecordResponse(
         String toolOutputJson,
         String toolContextJson,
         String errorMessage,
+        String childRunId,
         Boolean terminable,
         RunStatus status,
         LocalDateTime calledAt,

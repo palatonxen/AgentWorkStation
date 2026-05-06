@@ -8,6 +8,9 @@ public record StepRequest(
         String instruction,
         String modelName,
         String expectedOutput,
-        List<String> allowedToolKeys
+        List<String> allowedToolKeys,
+        List<String> requiredToolKeys,
+        String toolChoicePolicy,
+        String outputContractJson
 ) {
 }

@@ -1,6 +1,7 @@
 package com.example.minilynxe.tool;
 
 import com.example.minilynxe.exception.ToolNotFoundException;
+import com.example.minilynxe.tooling.FuncAgentToolCallback;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,7 +30,8 @@ class ToolRegistryTests {
                         JsonTools.TOOL_KEY,
                         CalculatorTools.TOOL_KEY,
                         TerminateTools.TOOL_KEY,
-                        MockMcpTools.TOOL_KEY
+                        MockMcpTools.TOOL_KEY,
+                        FuncAgentToolCallback.TOOL_KEY
                 );
     }
 

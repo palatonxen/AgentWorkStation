@@ -21,7 +21,10 @@
                 instruction: "Extract the key facts from user input.",
                 modelName: "qwen-plus",
                 expectedOutput: "Key facts",
-                allowedToolKeys: ["builtin.observationTool"]
+                allowedToolKeys: ["builtin.observationTool"],
+                requiredToolKeys: [],
+                toolChoicePolicy: "AUTO",
+                outputContractJson: ""
             },
             {
                 stepOrder: 2,
@@ -29,7 +32,10 @@
                 instruction: "Write a concise Markdown summary.",
                 modelName: "qwen-plus",
                 expectedOutput: "Markdown summary",
-                allowedToolKeys: ["builtin.markdownTool", "builtin.terminateTool"]
+                allowedToolKeys: ["builtin.markdownTool", "builtin.terminateTool"],
+                requiredToolKeys: ["builtin.terminateTool"],
+                toolChoicePolicy: "TERMINATE_REQUIRED",
+                outputContractJson: ""
             }
         ]
     };
@@ -275,7 +281,10 @@
                 instruction: "",
                 modelName: "qwen-plus",
                 expectedOutput: "",
-                allowedToolKeys: ["builtin.observationTool"]
+                allowedToolKeys: ["builtin.observationTool"],
+                requiredToolKeys: [],
+                toolChoicePolicy: "AUTO",
+                outputContractJson: ""
             });
             renderStepEditor();
             syncTemplateJson();
@@ -325,7 +334,10 @@
                 instruction: step.instruction || "",
                 modelName: step.modelName || "qwen-plus",
                 expectedOutput: step.expectedOutput || "",
-                allowedToolKeys: Array.isArray(step.allowedToolKeys) ? step.allowedToolKeys : []
+                allowedToolKeys: Array.isArray(step.allowedToolKeys) ? step.allowedToolKeys : [],
+                requiredToolKeys: Array.isArray(step.requiredToolKeys) ? step.requiredToolKeys : [],
+                toolChoicePolicy: step.toolChoicePolicy || "AUTO",
+                outputContractJson: step.outputContractJson || ""
             })) : []
         };
     }
@@ -371,8 +383,18 @@
                     <label>expectedOutput
                         <input data-step-field="expectedOutput" value="${html(step.expectedOutput || "")}">
                     </label>
+                    <label>toolChoicePolicy
+                        <select data-step-field="toolChoicePolicy">
+                            ${["AUTO", "REQUIRED_ANY", "REQUIRED_ALL", "FORBIDDEN", "TERMINATE_REQUIRED"].map(policy => `
+                                <option value="${policy}" ${policy === (step.toolChoicePolicy || "AUTO") ? "selected" : ""}>${policy}</option>
+                            `).join("")}
+                        </select>
+                    </label>
                     <label class="wide">instruction
                         <textarea class="code-input mini" data-step-field="instruction">${html(step.instruction || "")}</textarea>
+                    </label>
+                    <label class="wide">outputContractJson
+                        <textarea class="code-input mini" data-step-field="outputContractJson">${html(step.outputContractJson || "")}</textarea>
                     </label>
                     <div class="wide">
                         <span class="label-title">allowedToolKeys</span>
@@ -380,6 +402,17 @@
                             ${state.tools.map(tool => `
                                 <label class="check-row">
                                     <input type="checkbox" value="${html(tool.toolKey)}" data-tool-check ${step.allowedToolKeys.includes(tool.toolKey) ? "checked" : ""}>
+                                    <span><code>${html(tool.toolKey)}</code><small>${html(tool.description)}</small></span>
+                                </label>
+                            `).join("")}
+                        </div>
+                    </div>
+                    <div class="wide">
+                        <span class="label-title">requiredToolKeys</span>
+                        <div class="tool-checks">
+                            ${state.tools.map(tool => `
+                                <label class="check-row">
+                                    <input type="checkbox" value="${html(tool.toolKey)}" data-required-tool-check ${(step.requiredToolKeys || []).includes(tool.toolKey) ? "checked" : ""}>
                                     <span><code>${html(tool.toolKey)}</code><small>${html(tool.description)}</small></span>
                                 </label>
                             `).join("")}
@@ -393,6 +426,9 @@
             input.addEventListener("input", updateStepDraftFromDom);
         });
         editor.querySelectorAll("[data-tool-check]").forEach(input => {
+            input.addEventListener("change", updateStepDraftFromDom);
+        });
+        editor.querySelectorAll("[data-required-tool-check]").forEach(input => {
             input.addEventListener("change", updateStepDraftFromDom);
         });
         editor.querySelectorAll("[data-remove-step]").forEach(button => {
@@ -413,7 +449,10 @@
                 instruction: get("instruction"),
                 modelName: get("modelName"),
                 expectedOutput: get("expectedOutput"),
-                allowedToolKeys: Array.from(card.querySelectorAll("[data-tool-check]:checked")).map(input => input.value)
+                allowedToolKeys: Array.from(card.querySelectorAll("[data-tool-check]:checked")).map(input => input.value),
+                requiredToolKeys: Array.from(card.querySelectorAll("[data-required-tool-check]:checked")).map(input => input.value),
+                toolChoicePolicy: get("toolChoicePolicy") || "AUTO",
+                outputContractJson: get("outputContractJson")
             };
         });
         syncTemplateJson();
@@ -462,6 +501,9 @@
                     <dt>modelName</dt><dd>${html(step.modelName || "")}</dd>
                     <dt>expectedOutput</dt><dd>${html(step.expectedOutput || "")}</dd>
                     <dt>allowedToolKeys</dt><dd><div class="tag-list">${(step.allowedToolKeys || []).map(key => `<code>${html(key)}</code>`).join("")}</div></dd>
+                    <dt>requiredToolKeys</dt><dd><div class="tag-list">${(step.requiredToolKeys || []).map(key => `<code>${html(key)}</code>`).join("")}</div></dd>
+                    <dt>toolChoicePolicy</dt><dd>${html(step.toolChoicePolicy || "AUTO")}</dd>
+                    <dt>outputContractJson</dt><dd><pre>${html(pretty(step.outputContractJson || ""))}</pre></dd>
                 </dl>
             </article>
         `).join("");
@@ -820,6 +862,7 @@
                     <dt>toolCallId</dt><dd>${html(tool.id)} ${copyButton(tool.id)}</dd>
                     <dt>serviceGroup</dt><dd>${html(tool.serviceGroup)}</dd>
                     <dt>toolName</dt><dd>${html(tool.toolName)}</dd>
+                    <dt>childRunId</dt><dd>${tool.childRunId ? `<a href="/runs/${html(tool.childRunId)}">${html(tool.childRunId)}</a> ${copyButton(tool.childRunId)}` : ""}</dd>
                     <dt>errorMessage</dt><dd>${html(tool.errorMessage || "")}</dd>
                     <dt>calledAt</dt><dd>${html(fmtDate(tool.calledAt))}</dd>
                     <dt>finishedAt</dt><dd>${html(fmtDate(tool.finishedAt))}</dd>

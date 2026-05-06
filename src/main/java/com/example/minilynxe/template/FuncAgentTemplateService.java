@@ -7,12 +7,15 @@ import com.example.minilynxe.template.dto.StepRequest;
 import com.example.minilynxe.template.dto.StepResponse;
 import com.example.minilynxe.template.dto.TemplateDetailResponse;
 import com.example.minilynxe.template.dto.TemplateResponse;
+import com.example.minilynxe.tool.TerminateTools;
 import com.example.minilynxe.tool.ToolRegistry;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -22,10 +25,16 @@ public class FuncAgentTemplateService {
 
     private final FuncAgentTemplateRepository templateRepository;
     private final ToolRegistry toolRegistry;
+    private final ObjectMapper objectMapper;
 
-    public FuncAgentTemplateService(FuncAgentTemplateRepository templateRepository, ToolRegistry toolRegistry) {
+    public FuncAgentTemplateService(
+            FuncAgentTemplateRepository templateRepository,
+            ToolRegistry toolRegistry,
+            ObjectMapper objectMapper
+    ) {
         this.templateRepository = templateRepository;
         this.toolRegistry = toolRegistry;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional
@@ -102,6 +111,9 @@ public class FuncAgentTemplateService {
                 throw new BadRequestException("Step instruction is required");
             }
             toolRegistry.validateAllowedToolKeys(step.allowedToolKeys());
+            toolRegistry.validateAllowedToolKeys(step.requiredToolKeys());
+            validateToolPolicy(step);
+            validateOutputContractJson(step.outputContractJson());
         }
     }
 
@@ -113,6 +125,9 @@ public class FuncAgentTemplateService {
         step.setModelName(request.modelName());
         step.setExpectedOutput(request.expectedOutput());
         step.setAllowedToolKeys(request.allowedToolKeys());
+        step.setRequiredToolKeys(request.requiredToolKeys());
+        step.setToolChoicePolicy(parseToolChoicePolicy(request.toolChoicePolicy()));
+        step.setOutputContractJson(trimToNull(request.outputContractJson()));
         return step;
     }
 
@@ -155,7 +170,71 @@ public class FuncAgentTemplateService {
                 step.getInstruction(),
                 step.getModelName(),
                 step.getExpectedOutput(),
-                List.copyOf(step.getAllowedToolKeys())
+                List.copyOf(step.getAllowedToolKeys()),
+                List.copyOf(step.getRequiredToolKeys()),
+                step.getToolChoicePolicy().name(),
+                step.getOutputContractJson()
         );
+    }
+
+    private void validateToolPolicy(StepRequest step) {
+        ToolChoicePolicy policy = parseToolChoicePolicy(step.toolChoicePolicy());
+        List<String> allowedToolKeys = distinct(step.allowedToolKeys());
+        List<String> requiredToolKeys = distinct(step.requiredToolKeys());
+
+        if (!allowedToolKeys.containsAll(requiredToolKeys)) {
+            throw new BadRequestException("requiredToolKeys must be included in allowedToolKeys");
+        }
+
+        if (policy == ToolChoicePolicy.FORBIDDEN) {
+            if (!allowedToolKeys.isEmpty() || !requiredToolKeys.isEmpty()) {
+                throw new BadRequestException("FORBIDDEN steps must not declare allowedToolKeys or requiredToolKeys");
+            }
+            return;
+        }
+
+        if ((policy == ToolChoicePolicy.REQUIRED_ANY || policy == ToolChoicePolicy.REQUIRED_ALL)
+                && requiredToolKeys.isEmpty()) {
+            throw new BadRequestException(policy.name() + " requires requiredToolKeys");
+        }
+
+        if (policy == ToolChoicePolicy.TERMINATE_REQUIRED
+                && !allowedToolKeys.contains(TerminateTools.TOOL_KEY)) {
+            throw new BadRequestException("TERMINATE_REQUIRED requires allowedToolKeys to include "
+                    + TerminateTools.TOOL_KEY);
+        }
+    }
+
+    private ToolChoicePolicy parseToolChoicePolicy(String value) {
+        if (!StringUtils.hasText(value)) {
+            return ToolChoicePolicy.AUTO;
+        }
+        try {
+            return ToolChoicePolicy.valueOf(value.trim());
+        } catch (IllegalArgumentException exception) {
+            throw new BadRequestException("Unknown toolChoicePolicy: " + value);
+        }
+    }
+
+    private void validateOutputContractJson(String outputContractJson) {
+        if (!StringUtils.hasText(outputContractJson)) {
+            return;
+        }
+        try {
+            objectMapper.readTree(outputContractJson);
+        } catch (Exception exception) {
+            throw new BadRequestException("outputContractJson must be valid JSON");
+        }
+    }
+
+    private List<String> distinct(List<String> values) {
+        if (values == null || values.isEmpty()) {
+            return List.of();
+        }
+        return new LinkedHashSet<>(values).stream().toList();
+    }
+
+    private String trimToNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
     }
 }

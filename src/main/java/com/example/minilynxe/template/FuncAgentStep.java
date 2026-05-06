@@ -4,9 +4,12 @@ import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
@@ -41,6 +44,18 @@ public class FuncAgentStep {
     @CollectionTable(name = "func_agent_step_tool", joinColumns = @JoinColumn(name = "step_id"))
     @Column(name = "tool_key")
     private List<String> allowedToolKeys = new ArrayList<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "func_agent_step_required_tool", joinColumns = @JoinColumn(name = "step_id"))
+    @Column(name = "tool_key")
+    private List<String> requiredToolKeys = new ArrayList<>();
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 50)
+    private ToolChoicePolicy toolChoicePolicy = ToolChoicePolicy.AUTO;
+
+    @Lob
+    private String outputContractJson;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "template_id")
@@ -103,6 +118,30 @@ public class FuncAgentStep {
 
     public void setAllowedToolKeys(List<String> allowedToolKeys) {
         this.allowedToolKeys = allowedToolKeys == null ? new ArrayList<>() : new ArrayList<>(allowedToolKeys);
+    }
+
+    public List<String> getRequiredToolKeys() {
+        return requiredToolKeys;
+    }
+
+    public void setRequiredToolKeys(List<String> requiredToolKeys) {
+        this.requiredToolKeys = requiredToolKeys == null ? new ArrayList<>() : new ArrayList<>(requiredToolKeys);
+    }
+
+    public ToolChoicePolicy getToolChoicePolicy() {
+        return toolChoicePolicy;
+    }
+
+    public void setToolChoicePolicy(ToolChoicePolicy toolChoicePolicy) {
+        this.toolChoicePolicy = toolChoicePolicy == null ? ToolChoicePolicy.AUTO : toolChoicePolicy;
+    }
+
+    public String getOutputContractJson() {
+        return outputContractJson;
+    }
+
+    public void setOutputContractJson(String outputContractJson) {
+        this.outputContractJson = outputContractJson;
     }
 
     public FuncAgentTemplate getTemplate() {

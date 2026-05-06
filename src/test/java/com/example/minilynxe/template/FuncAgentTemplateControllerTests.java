@@ -38,6 +38,9 @@ class FuncAgentTemplateControllerTests {
                 .andExpect(jsonPath("$.steps", hasSize(2)))
                 .andExpect(jsonPath("$.steps[0].stepOrder").value(1))
                 .andExpect(jsonPath("$.steps[1].stepOrder").value(2))
+                .andExpect(jsonPath("$.steps[1].requiredToolKeys[0]").value("builtin.extractJsonTool"))
+                .andExpect(jsonPath("$.steps[1].toolChoicePolicy").value("REQUIRED_ALL"))
+                .andExpect(jsonPath("$.steps[1].outputContractJson").isNotEmpty())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
@@ -158,6 +161,48 @@ class FuncAgentTemplateControllerTests {
                 .andExpect(jsonPath("$.timestamp").exists());
     }
 
+    @Test
+    void rejectsInvalidToolPolicyRequests() throws Exception {
+        mockMvc.perform(post("/api/templates")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Policy mismatch template",
+                                  "steps": [
+                                    {
+                                      "stepOrder": 1,
+                                      "agentName": "Policy Agent",
+                                      "instruction": "Run policy validation",
+                                      "allowedToolKeys": ["builtin.observationTool"],
+                                      "requiredToolKeys": ["builtin.calculatorTool"],
+                                      "toolChoicePolicy": "REQUIRED_ALL"
+                                    }
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("requiredToolKeys must be included")));
+
+        mockMvc.perform(post("/api/templates")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Forbidden policy template",
+                                  "steps": [
+                                    {
+                                      "stepOrder": 1,
+                                      "agentName": "Policy Agent",
+                                      "instruction": "Run policy validation",
+                                      "allowedToolKeys": ["builtin.observationTool"],
+                                      "toolChoicePolicy": "FORBIDDEN"
+                                    }
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("FORBIDDEN steps")));
+    }
+
     private String articleSummaryTemplateJson() {
         return """
                 {
@@ -172,7 +217,10 @@ class FuncAgentTemplateControllerTests {
                       "instruction": "提取核心观点。",
                       "expectedOutput": "核心观点列表",
                       "modelName": "qwen-plus",
-                      "allowedToolKeys": ["builtin.extractJsonTool"]
+                      "allowedToolKeys": ["builtin.extractJsonTool"],
+                      "requiredToolKeys": ["builtin.extractJsonTool"],
+                      "toolChoicePolicy": "REQUIRED_ALL",
+                      "outputContractJson": "{\\"type\\":\\"object\\",\\"required\\":[\\"summary\\"]}"
                     },
                     {
                       "stepOrder": 1,
@@ -180,7 +228,8 @@ class FuncAgentTemplateControllerTests {
                       "instruction": "识别文章主题。",
                       "expectedOutput": "一句话主题",
                       "modelName": "qwen-plus",
-                      "allowedToolKeys": ["builtin.observationTool"]
+                      "allowedToolKeys": ["builtin.observationTool"],
+                      "toolChoicePolicy": "AUTO"
                     }
                   ]
                 }

@@ -16,6 +16,7 @@ import java.util.Comparator;
 import java.util.List;
 
 @Service
+@Deprecated(forRemoval = false)
 public class AgentOrchestrator {
 
     private final ExecutionRecorder executionRecorder;
