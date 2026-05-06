@@ -1,6 +1,7 @@
 package com.example.minilynxe.recorder.dto;
 
 import java.time.LocalDateTime;
+import com.example.minilynxe.recorder.RunStatus;
 
 public record ToolCallRecordResponse(
         String id,
@@ -10,11 +11,17 @@ public record ToolCallRecordResponse(
         String toolKey,
         String serviceGroup,
         String toolName,
+        String modelToolName,
         String argumentsJson,
         String resultJson,
+        String toolInputJson,
+        String toolOutputJson,
+        String toolContextJson,
         String errorMessage,
         Boolean terminable,
+        RunStatus status,
         LocalDateTime calledAt,
-        LocalDateTime finishedAt
+        LocalDateTime finishedAt,
+        Long durationMs
 ) {
 }

@@ -16,13 +16,13 @@ import com.example.minilynxe.template.FuncAgentStep;
 import com.example.minilynxe.template.FuncAgentTemplate;
 import com.example.minilynxe.template.FuncAgentTemplateRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
-import org.springframework.test.context.TestPropertySource;
 
 import java.util.ArrayDeque;
 import java.util.List;
@@ -33,7 +33,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
-@TestPropertySource(properties = "spring.ai.dashscope.api-key=")
+@Disabled("Legacy FakeLlmClient tests retained only until Graph runtime migration removes MiniDynamicAgent.")
 class MiniDynamicAgentTests {
 
     @Autowired

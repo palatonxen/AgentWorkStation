@@ -1,5 +1,10 @@
 package com.example.minilynxe.agent;
 
+/**
+ * Legacy result type for ToolCallDispatcher.
+ * New runtime code must record Spring AI native tool calls directly.
+ */
+@Deprecated(since = "0.2.0", forRemoval = true)
 public record ToolDispatchResult(
         boolean success,
         boolean terminable,

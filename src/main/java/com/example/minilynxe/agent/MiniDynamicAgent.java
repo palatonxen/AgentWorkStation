@@ -5,6 +5,11 @@ import com.example.minilynxe.recorder.StepRunRecord;
 import com.example.minilynxe.runtime.MiniExecutionContext;
 import com.example.minilynxe.template.FuncAgentStep;
 
+/**
+ * Legacy agent wrapper for the hand-written MiniAgentLoop.
+ * The target runtime is Spring AI Alibaba Agent Framework / Graph.
+ */
+@Deprecated(since = "0.2.0", forRemoval = true)
 public class MiniDynamicAgent {
 
     private final MiniAgentLoop miniAgentLoop;

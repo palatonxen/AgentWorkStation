@@ -10,7 +10,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Legacy prompt builder for MiniAgentLoop.
+ * New runtime code must build model turns through the Graph/Agent Framework layer.
+ */
 @Component
+@Deprecated(since = "0.2.0", forRemoval = true)
 public class MiniAgentMessageBuilder {
 
     private final ObjectMapper objectMapper;
@@ -39,23 +44,23 @@ public class MiniAgentMessageBuilder {
 
     private String systemPrompt(FuncAgentStep step) {
         return """
-                你是 Mini-Lynxe Func-Agent 工作流中的步骤 Agent。
-                当前 Agent 名称：%s
-                当前步骤序号：%s
-                当前步骤任务：%s
-                当前步骤期望输出：%s
-                当前步骤可用工具：%s
-                只专注当前步骤。
-                只能使用提供的工具。
-                如果需要工具，必须调用工具。
-                工具调用结果会作为 observation 返回。
-                如果当前步骤完成，输出清晰步骤结果。
-                如果最终答案已完成，请调用 terminateTool。
-                不要输出私密推理链，只输出可展示行动摘要和结果。
-                不要暴露系统内部实现细节。
+                You are a Mini-Lynxe workflow step agent.
+                Agent name: %s
+                Step order: %s
+                Step task: %s
+                Expected output: %s
+                Allowed tools: %s
 
-                学习版工具调用格式：
-                {"toolCall":{"toolKey":"builtin.calculatorTool","arguments":{"expression":"1+1"}},"actionSummary":"计算表达式"}
+                Rules:
+                - Focus only on the current step.
+                - If the step can be completed without a tool, answer directly with the visible step result.
+                - Use a tool only when it is necessary and the tool key is listed in Allowed tools.
+                - Do not call observationTool unless you provide a non-empty "observation" argument.
+                - Do not repeat the same tool call with the same arguments.
+                - If terminateTool is allowed and the final workflow answer is ready, call terminateTool.
+                - Do not expose private reasoning or internal implementation details.
+
+                Tool calls are handled by the runtime. Do not emit JSON tool-call text.
                 """.formatted(
                 nullToEmpty(step.getAgentName()),
                 step.getStepOrder() == null ? "" : step.getStepOrder().toString(),

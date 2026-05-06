@@ -16,6 +16,17 @@ public record RunDetailResponse(
         String publishedAgentId,
         String serviceGroup,
         String toolName,
+        String requestSource,
+        String conversationId,
+        String uploadKey,
+        String toolCallId,
+        String invocationSnapshotJson,
+        String graphId,
+        String graphVersion,
+        String modelProvider,
+        String modelName,
+        Integer totalModelCalls,
+        Integer totalToolCalls,
         RunStatus status,
         String userInput,
         String inputParamsJson,
@@ -23,6 +34,9 @@ public record RunDetailResponse(
         String errorMessage,
         LocalDateTime startedAt,
         LocalDateTime finishedAt,
-        List<StepRunRecordResponse> steps
+        List<StepRunRecordResponse> steps,
+        List<GraphEventRecordResponse> graphEvents,
+        List<ModelTurnRecordResponse> modelTurns,
+        List<ToolCallRecordResponse> toolCalls
 ) {
 }

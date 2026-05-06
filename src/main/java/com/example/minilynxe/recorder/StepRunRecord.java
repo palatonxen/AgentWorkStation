@@ -34,6 +34,18 @@ public class StepRunRecord {
     @Column(length = 100)
     private String modelName;
 
+    @Column(length = 200)
+    private String graphNodeId;
+
+    @Column(length = 100)
+    private String agentType;
+
+    @Lob
+    private String allowedToolsJson;
+
+    @Lob
+    private String requiredToolsJson;
+
     @Lob
     private String agentInput;
 
@@ -51,6 +63,8 @@ public class StepRunRecord {
     private LocalDateTime startedAt;
 
     private LocalDateTime finishedAt;
+
+    private Long durationMs;
 
     @PrePersist
     void prePersist() {
@@ -109,6 +123,38 @@ public class StepRunRecord {
         this.modelName = modelName;
     }
 
+    public String getGraphNodeId() {
+        return graphNodeId;
+    }
+
+    public void setGraphNodeId(String graphNodeId) {
+        this.graphNodeId = graphNodeId;
+    }
+
+    public String getAgentType() {
+        return agentType;
+    }
+
+    public void setAgentType(String agentType) {
+        this.agentType = agentType;
+    }
+
+    public String getAllowedToolsJson() {
+        return allowedToolsJson;
+    }
+
+    public void setAllowedToolsJson(String allowedToolsJson) {
+        this.allowedToolsJson = allowedToolsJson;
+    }
+
+    public String getRequiredToolsJson() {
+        return requiredToolsJson;
+    }
+
+    public void setRequiredToolsJson(String requiredToolsJson) {
+        this.requiredToolsJson = requiredToolsJson;
+    }
+
     public String getAgentInput() {
         return agentInput;
     }
@@ -155,5 +201,13 @@ public class StepRunRecord {
 
     public void setFinishedAt(LocalDateTime finishedAt) {
         this.finishedAt = finishedAt;
+    }
+
+    public Long getDurationMs() {
+        return durationMs;
+    }
+
+    public void setDurationMs(Long durationMs) {
+        this.durationMs = durationMs;
     }
 }

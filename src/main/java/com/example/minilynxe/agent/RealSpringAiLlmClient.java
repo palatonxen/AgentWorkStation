@@ -10,7 +10,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Legacy plain ChatClient adapter.
+ * It is retained only while the Graph runtime is being introduced and must not
+ * be used as proof of native Spring AI tool calling.
+ */
 @Component
+@Deprecated(since = "0.1.0", forRemoval = true)
 public class RealSpringAiLlmClient implements LlmClientPort {
 
     private final ObjectProvider<ChatClient> chatClientProvider;
@@ -25,7 +31,9 @@ public class RealSpringAiLlmClient implements LlmClientPort {
     public LlmClientResponse call(List<MiniAgentMessage> messages) {
         ChatClient chatClient = chatClientProvider.getIfAvailable();
         if (chatClient == null) {
-            return parseResponse(fallbackMockResult(messages));
+            throw new IllegalStateException(
+                    "ChatClient is not available. Configure AI_DASHSCOPE_API_KEY for real Agent runtime."
+            );
         }
 
         String prompt = messages.stream()
@@ -63,95 +71,5 @@ public class RealSpringAiLlmClient implements LlmClientPort {
         } catch (Exception exception) {
             return LlmClientResponse.text(content);
         }
-    }
-
-    private String fallbackMockResult(List<MiniAgentMessage> messages) {
-        String prompt = messages.stream()
-                .map(MiniAgentMessage::content)
-                .reduce((left, right) -> left + "\n" + right)
-                .orElse("");
-        String stepOrder = extractLineValue(prompt, "当前步骤序号：");
-        String agentName = extractLineValue(prompt, "当前 Agent 名称：");
-        String allowedTools = extractLineValue(prompt, "当前步骤可用工具：");
-        if (!prompt.contains("observation:")) {
-            String toolCall = fallbackToolCall(prompt, stepOrder, agentName, allowedTools);
-            if (toolCall != null) {
-                return toolCall;
-            }
-        }
-        if (!stepOrder.isBlank() && !agentName.isBlank()) {
-            return "Mock result for step " + stepOrder + ": " + agentName;
-        }
-        return "Mock result: ChatClient is not configured.";
-    }
-
-    private String fallbackToolCall(String prompt, String stepOrder, String agentName, String allowedTools) {
-        if (allowedTools.contains("builtin.terminateTool")) {
-            return """
-                    {"toolCall":{"toolKey":"builtin.terminateTool","arguments":{"finalAnswer":"Mock result for step %s: %s (final)"}},"actionSummary":"Finish workflow with mock final answer"}
-                    """.formatted(escapeJson(stepOrder), escapeJson(agentName)).trim();
-        }
-        if (allowedTools.contains("builtin.calculatorTool")) {
-            String expression = extractJsonStringValue(prompt, "expression");
-            if (expression.isBlank()) {
-                expression = "1 + 1";
-            }
-            return """
-                    {"toolCall":{"toolKey":"builtin.calculatorTool","arguments":{"expression":"%s"}},"actionSummary":"Calculate expression with mock fallback"}
-                    """.formatted(escapeJson(expression)).trim();
-        }
-        if (allowedTools.contains("builtin.markdownTool")) {
-            return """
-                    {"toolCall":{"toolKey":"builtin.markdownTool","arguments":{"title":"%s","content":"Mock markdown content for step %s"}},"actionSummary":"Generate mock markdown"}
-                    """.formatted(escapeJson(agentName), escapeJson(stepOrder)).trim();
-        }
-        if (allowedTools.contains("builtin.extractJsonTool")) {
-            return """
-                    {"toolCall":{"toolKey":"builtin.extractJsonTool","arguments":{"text":"{\\"summary\\":\\"mock json\\"}"}},"actionSummary":"Extract mock JSON"}
-                    """.trim();
-        }
-        if (allowedTools.contains("builtin.observationTool")) {
-            return """
-                    {"toolCall":{"toolKey":"builtin.observationTool","arguments":{"observation":"Mock observation for step %s: %s"}},"actionSummary":"Record mock observation"}
-                    """.formatted(escapeJson(stepOrder), escapeJson(agentName)).trim();
-        }
-        if (allowedTools.contains("mockMcp.searchTool")) {
-            return """
-                    {"toolCall":{"toolKey":"mockMcp.searchTool","arguments":{"query":"mock query"}},"actionSummary":"Run mock MCP search"}
-                    """.trim();
-        }
-        return null;
-    }
-
-    private String extractJsonStringValue(String text, String fieldName) {
-        String marker = "\"" + fieldName + "\":";
-        int markerIndex = text.indexOf(marker);
-        if (markerIndex < 0) {
-            return "";
-        }
-        int valueStart = text.indexOf('"', markerIndex + marker.length());
-        if (valueStart < 0) {
-            return "";
-        }
-        int valueEnd = text.indexOf('"', valueStart + 1);
-        if (valueEnd < 0) {
-            return "";
-        }
-        return text.substring(valueStart + 1, valueEnd);
-    }
-
-    private String escapeJson(String value) {
-        return value == null ? "" : value
-                .replace("\\", "\\\\")
-                .replace("\"", "\\\"");
-    }
-
-    private String extractLineValue(String text, String prefix) {
-        for (String line : text.split("\\R")) {
-            if (line.startsWith(prefix)) {
-                return line.substring(prefix.length()).trim();
-            }
-        }
-        return "";
     }
 }

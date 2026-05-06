@@ -35,6 +35,11 @@ public class ToolRegistry {
                 "Return a deterministic mock search result for learning and tests.", false, true, mockMcpTools);
     }
 
+    /**
+     * Legacy bean-array resolver used before Spring AI ToolCallback registration.
+     * New runtime code must use MiniToolCallbackRegistry.
+     */
+    @Deprecated(since = "0.3.0", forRemoval = true)
     public Object[] resolveTools(List<String> allowedToolKeys) {
         validateAllowedToolKeys(allowedToolKeys);
         if (allowedToolKeys == null || allowedToolKeys.isEmpty()) {

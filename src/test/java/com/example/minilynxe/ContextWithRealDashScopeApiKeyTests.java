@@ -5,13 +5,11 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.TestPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
-@TestPropertySource(properties = "spring.ai.dashscope.api-key=fake-test-key")
-class ContextWithFakeDashScopeApiKeyTests {
+class ContextWithRealDashScopeApiKeyTests {
 
     @Autowired(required = false)
     private ChatModel chatModel;
@@ -20,7 +18,7 @@ class ContextWithFakeDashScopeApiKeyTests {
     private ChatClient chatClient;
 
     @Test
-    void createsChatClientWhenApiKeyIsConfiguredWithoutCallingModel() {
+    void createsChatClientWhenRealApiKeyIsConfiguredWithoutCallingModel() {
         assertThat(chatModel).isNotNull();
         assertThat(chatClient).isNotNull();
     }

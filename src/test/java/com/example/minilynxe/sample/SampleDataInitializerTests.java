@@ -18,7 +18,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @TestPropertySource(properties = {
-        "spring.ai.dashscope.api-key=",
         "mini-lynxe.init-sample-data=true"
 })
 class SampleDataInitializerTests {
@@ -66,8 +65,10 @@ class SampleDataInitializerTests {
                 null
         ));
 
-        assertThat(response.status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(response.status())
+                .as("run error: %s", response.errorMessage())
+                .isEqualTo(RunStatus.COMPLETED);
         assertThat(response.runId()).isNotBlank();
-        assertThat(response.finalResult()).contains("Mock result for step");
+        assertThat(response.finalResult()).isNotBlank();
     }
 }

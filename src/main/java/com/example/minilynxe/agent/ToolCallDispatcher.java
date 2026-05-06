@@ -26,7 +26,13 @@ import org.springframework.stereotype.Component;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * Legacy dispatcher for JSON-derived tool-call requests.
+ * New runtime code must register tools as Spring AI ToolCallback instances and
+ * record calls around ToolCallingManager execution.
+ */
 @Component
+@Deprecated(since = "0.2.0", forRemoval = true)
 public class ToolCallDispatcher {
 
     private final ToolRegistry toolRegistry;
@@ -130,7 +136,7 @@ public class ToolCallDispatcher {
                     toolContext
             );
             case TerminateTools.TOOL_KEY -> terminateTools.terminateTool(
-                    stringArg(safeArguments, "finalAnswer"),
+                    firstTextArg(safeArguments, "finalAnswer", "answer", "result", "content"),
                     toolContext
             );
             case MockMcpTools.TOOL_KEY -> mockMcpTools.searchTool(stringArg(safeArguments, "query"), toolContext);
@@ -196,6 +202,16 @@ public class ToolCallDispatcher {
     private String stringArg(Map<String, Object> arguments, String key) {
         Object value = arguments.get(key);
         return value == null ? null : String.valueOf(value);
+    }
+
+    private String firstTextArg(Map<String, Object> arguments, String... keys) {
+        for (String key : keys) {
+            String value = stringArg(arguments, key);
+            if (value != null && !value.isBlank()) {
+                return value;
+            }
+        }
+        return null;
     }
 
     private String writeJson(Object value) {

@@ -12,7 +12,12 @@ import org.springframework.util.StringUtils;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Legacy hand-written ReAct loop.
+ * Retained only until FuncAgentTemplate is compiled to Spring AI Alibaba Graph.
+ */
 @Component
+@Deprecated(since = "0.2.0", forRemoval = true)
 public class MiniAgentLoop {
 
     private final LlmClientPort llmClient;

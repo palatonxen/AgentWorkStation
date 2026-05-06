@@ -4,8 +4,8 @@ import com.example.minilynxe.exception.NotFoundException;
 import com.example.minilynxe.orchestration.AgentOrchestrator;
 import com.example.minilynxe.recorder.AgentRun;
 import com.example.minilynxe.recorder.AgentRunRepository;
+import com.example.minilynxe.runtime.InvocationSnapshot;
 import com.example.minilynxe.runtime.MiniExecutionContext;
-import com.example.minilynxe.runtime.RequestSource;
 import com.example.minilynxe.template.FuncAgentTemplate;
 import com.example.minilynxe.template.FuncAgentTemplateRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -46,7 +46,23 @@ public class SyncRunExecutor {
         return agentOrchestrator.execute(toContext(run), template, run);
     }
 
-    private MiniExecutionContext toContext(AgentRun run) {
+    MiniExecutionContext toContext(AgentRun run) {
+        InvocationSnapshot snapshot = readInvocationSnapshot(run.getInvocationSnapshotJson());
+        if (snapshot != null) {
+            MiniExecutionContext context = snapshot.toExecutionContext();
+            context.setRunId(firstNonBlank(context.getRunId(), run.getId()));
+            context.setRootRunId(firstNonBlank(context.getRootRunId(), run.getRootRunId()));
+            context.setParentRunId(firstNonBlank(context.getParentRunId(), run.getParentRunId()));
+            context.setCurrentRunId(firstNonBlank(context.getCurrentRunId(), run.getCurrentRunId()));
+            context.setRunDepth(context.getRunDepth() == null ? run.getRunDepth() : context.getRunDepth());
+            context.setTemplateId(firstNonBlank(context.getTemplateId(), run.getTemplateId()));
+            context.setTemplateName(firstNonBlank(context.getTemplateName(), run.getTemplateName()));
+            context.setPublishedAgentId(firstNonBlank(context.getPublishedAgentId(), run.getPublishedAgentId()));
+            context.setServiceGroup(firstNonBlank(context.getServiceGroup(), run.getServiceGroup()));
+            context.setToolName(firstNonBlank(context.getToolName(), run.getToolName()));
+            return context;
+        }
+
         MiniExecutionContext context = new MiniExecutionContext();
         context.setRunId(run.getId());
         context.setRootRunId(run.getRootRunId());
@@ -58,10 +74,24 @@ public class SyncRunExecutor {
         context.setPublishedAgentId(run.getPublishedAgentId());
         context.setServiceGroup(run.getServiceGroup());
         context.setToolName(run.getToolName());
-        context.setRequestSource(RequestSource.INTERNAL_TOOL);
+        context.setToolCallId(run.getToolCallId());
+        context.setRequestSource(run.getRequestSource());
+        context.setConversationId(run.getConversationId());
+        context.setUploadKey(run.getUploadKey());
         context.setUserInput(run.getUserInput());
         context.setInputParams(readInputParams(run.getInputParamsJson()));
         return context;
+    }
+
+    private InvocationSnapshot readInvocationSnapshot(String invocationSnapshotJson) {
+        if (invocationSnapshotJson == null || invocationSnapshotJson.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(invocationSnapshotJson, InvocationSnapshot.class);
+        } catch (Exception exception) {
+            return null;
+        }
     }
 
     private Map<String, Object> readInputParams(String inputParamsJson) {
@@ -74,5 +104,12 @@ public class SyncRunExecutor {
         } catch (Exception exception) {
             return Map.of();
         }
+    }
+
+    private String firstNonBlank(String first, String second) {
+        if (first != null && !first.isBlank()) {
+            return first;
+        }
+        return second == null || second.isBlank() ? null : second;
     }
 }

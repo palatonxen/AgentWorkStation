@@ -1,6 +1,8 @@
 package com.example.minilynxe.recorder;
 
 import com.example.minilynxe.exception.NotFoundException;
+import com.example.minilynxe.recorder.dto.GraphEventRecordResponse;
+import com.example.minilynxe.recorder.dto.ModelTurnRecordResponse;
 import com.example.minilynxe.recorder.dto.RunDetailResponse;
 import com.example.minilynxe.recorder.dto.StepRunRecordResponse;
 import com.example.minilynxe.recorder.dto.ThinkActRecordResponse;
@@ -20,17 +22,23 @@ public class RunDetailQueryService {
     private final StepRunRecordRepository stepRunRecordRepository;
     private final ThinkActRecordRepository thinkActRecordRepository;
     private final ToolCallRecordRepository toolCallRecordRepository;
+    private final ModelTurnRecordRepository modelTurnRecordRepository;
+    private final GraphEventRecordRepository graphEventRecordRepository;
 
     public RunDetailQueryService(
             AgentRunRepository agentRunRepository,
             StepRunRecordRepository stepRunRecordRepository,
             ThinkActRecordRepository thinkActRecordRepository,
-            ToolCallRecordRepository toolCallRecordRepository
+            ToolCallRecordRepository toolCallRecordRepository,
+            ModelTurnRecordRepository modelTurnRecordRepository,
+            GraphEventRecordRepository graphEventRecordRepository
     ) {
         this.agentRunRepository = agentRunRepository;
         this.stepRunRecordRepository = stepRunRecordRepository;
         this.thinkActRecordRepository = thinkActRecordRepository;
         this.toolCallRecordRepository = toolCallRecordRepository;
+        this.modelTurnRecordRepository = modelTurnRecordRepository;
+        this.graphEventRecordRepository = graphEventRecordRepository;
     }
 
     @Transactional(readOnly = true)
@@ -41,6 +49,8 @@ public class RunDetailQueryService {
         List<StepRunRecord> steps = stepRunRecordRepository.findByRunIdOrderByStepOrderAscStartedAtAsc(runId);
         List<ThinkActRecord> thinkActs = thinkActRecordRepository.findByRunIdOrderByRoundIndexAscStartedAtAsc(runId);
         List<ToolCallRecord> toolCalls = toolCallRecordRepository.findByRunIdOrderByCalledAtAsc(runId);
+        List<ModelTurnRecord> modelTurns = modelTurnRecordRepository.findByRunIdOrderByRoundIndexAscStartedAtAsc(runId);
+        List<GraphEventRecord> graphEvents = graphEventRecordRepository.findByRunIdOrderByCreatedAtAsc(runId);
 
         Map<String, List<ToolCallRecord>> toolCallsByThinkActId = toolCalls.stream()
                 .filter(toolCall -> toolCall.getThinkActRecordId() != null)
@@ -53,7 +63,13 @@ public class RunDetailQueryService {
                 .map(step -> toStepResponse(step, thinkActsByStepRunId, toolCallsByThinkActId))
                 .toList();
 
-        return toRunResponse(run, stepResponses);
+        return toRunResponse(
+                run,
+                stepResponses,
+                graphEvents.stream().map(this::toGraphEventResponse).toList(),
+                modelTurns.stream().map(this::toModelTurnResponse).toList(),
+                toolCalls.stream().map(this::toToolCallResponse).toList()
+        );
     }
 
     private StepRunRecordResponse toStepResponse(
@@ -76,12 +92,17 @@ public class RunDetailQueryService {
                 step.getAgentName(),
                 step.getInstruction(),
                 step.getModelName(),
+                step.getGraphNodeId(),
+                step.getAgentType(),
+                step.getAllowedToolsJson(),
+                step.getRequiredToolsJson(),
                 step.getAgentInput(),
                 step.getStepResult(),
                 step.getErrorMessage(),
                 step.getStatus(),
                 step.getStartedAt(),
                 step.getFinishedAt(),
+                step.getDurationMs(),
                 thinkActResponses
         );
     }
@@ -123,16 +144,64 @@ public class RunDetailQueryService {
                 toolCall.getToolKey(),
                 toolCall.getServiceGroup(),
                 toolCall.getToolName(),
+                toolCall.getModelToolName(),
                 toolCall.getArgumentsJson(),
                 toolCall.getResultJson(),
+                toolCall.getToolInputJson(),
+                toolCall.getToolOutputJson(),
+                toolCall.getToolContextJson(),
                 toolCall.getErrorMessage(),
                 toolCall.getTerminable(),
+                toolCall.getStatus(),
                 toolCall.getCalledAt(),
-                toolCall.getFinishedAt()
+                toolCall.getFinishedAt(),
+                toolCall.getDurationMs()
         );
     }
 
-    private RunDetailResponse toRunResponse(AgentRun run, List<StepRunRecordResponse> steps) {
+    private ModelTurnRecordResponse toModelTurnResponse(ModelTurnRecord modelTurn) {
+        return new ModelTurnRecordResponse(
+                modelTurn.getId(),
+                modelTurn.getRunId(),
+                modelTurn.getStepRunId(),
+                modelTurn.getGraphNodeId(),
+                modelTurn.getRoundIndex(),
+                modelTurn.getModelName(),
+                modelTurn.getRequestMessagesJson(),
+                modelTurn.getResponseMessageJson(),
+                modelTurn.getHasToolCalls(),
+                modelTurn.getFinishReason(),
+                modelTurn.getTokenUsageJson(),
+                modelTurn.getStatus(),
+                modelTurn.getStartedAt(),
+                modelTurn.getFinishedAt(),
+                modelTurn.getDurationMs()
+        );
+    }
+
+    private GraphEventRecordResponse toGraphEventResponse(GraphEventRecord graphEvent) {
+        return new GraphEventRecordResponse(
+                graphEvent.getId(),
+                graphEvent.getRunId(),
+                graphEvent.getGraphId(),
+                graphEvent.getGraphNodeId(),
+                graphEvent.getEventType(),
+                graphEvent.getStateBeforeJson(),
+                graphEvent.getStateDeltaJson(),
+                graphEvent.getStateAfterJson(),
+                graphEvent.getCheckpointId(),
+                graphEvent.getErrorMessage(),
+                graphEvent.getCreatedAt()
+        );
+    }
+
+    private RunDetailResponse toRunResponse(
+            AgentRun run,
+            List<StepRunRecordResponse> steps,
+            List<GraphEventRecordResponse> graphEvents,
+            List<ModelTurnRecordResponse> modelTurns,
+            List<ToolCallRecordResponse> toolCalls
+    ) {
         return new RunDetailResponse(
                 run.getId(),
                 run.getRootRunId(),
@@ -144,6 +213,17 @@ public class RunDetailQueryService {
                 run.getPublishedAgentId(),
                 run.getServiceGroup(),
                 run.getToolName(),
+                run.getRequestSource() == null ? null : run.getRequestSource().name(),
+                run.getConversationId(),
+                run.getUploadKey(),
+                run.getToolCallId(),
+                run.getInvocationSnapshotJson(),
+                run.getGraphId(),
+                run.getGraphVersion(),
+                run.getModelProvider(),
+                run.getModelName(),
+                run.getTotalModelCalls(),
+                run.getTotalToolCalls(),
                 run.getStatus(),
                 run.getUserInput(),
                 run.getInputParamsJson(),
@@ -151,7 +231,10 @@ public class RunDetailQueryService {
                 run.getErrorMessage(),
                 run.getStartedAt(),
                 run.getFinishedAt(),
-                steps
+                steps,
+                graphEvents,
+                modelTurns,
+                toolCalls
         );
     }
 }

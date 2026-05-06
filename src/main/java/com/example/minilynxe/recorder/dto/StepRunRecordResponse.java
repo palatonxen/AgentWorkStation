@@ -12,12 +12,17 @@ public record StepRunRecordResponse(
         String agentName,
         String instruction,
         String modelName,
+        String graphNodeId,
+        String agentType,
+        String allowedToolsJson,
+        String requiredToolsJson,
         String agentInput,
         String stepResult,
         String errorMessage,
         RunStatus status,
         LocalDateTime startedAt,
         LocalDateTime finishedAt,
+        Long durationMs,
         List<ThinkActRecordResponse> thinkActs
 ) {
 }

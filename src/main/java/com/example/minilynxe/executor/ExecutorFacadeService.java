@@ -9,8 +9,8 @@ import com.example.minilynxe.publish.PublishedFuncAgent;
 import com.example.minilynxe.publish.PublishedFuncAgentService;
 import com.example.minilynxe.recorder.AgentRun;
 import com.example.minilynxe.recorder.ExecutionRecorder;
-import com.example.minilynxe.recorder.RunRecordContext;
 import com.example.minilynxe.runtime.ExecutionContextFactory;
+import com.example.minilynxe.runtime.InvocationSnapshot;
 import com.example.minilynxe.runtime.MiniExecutionContext;
 import com.example.minilynxe.template.FuncAgentTemplate;
 import com.example.minilynxe.template.FuncAgentTemplateRepository;
@@ -80,20 +80,8 @@ public class ExecutorFacadeService {
                 template
         );
 
-        String inputParamsJson = writeInputParamsJson(request);
-        return executionRecorder.createPendingRun(
-                new RunRecordContext(
-                        context.getRootRunId(),
-                        context.getParentRunId(),
-                        context.getCurrentRunId(),
-                        context.getRunDepth(),
-                        context.getUserInput(),
-                        inputParamsJson,
-                        context.getUserInput()
-                ),
-                template,
-                published
-        );
+        writeInputParamsJson(request);
+        return executionRecorder.createPendingRun(InvocationSnapshot.from(context), template, published);
     }
 
     private void validateRequest(ExecuteToolRequest request) {

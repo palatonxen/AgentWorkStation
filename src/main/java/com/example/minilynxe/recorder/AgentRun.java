@@ -1,5 +1,6 @@
 package com.example.minilynxe.recorder;
 
+import com.example.minilynxe.runtime.RequestSource;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -47,6 +48,40 @@ public class AgentRun {
     private String toolName;
 
     @Enumerated(EnumType.STRING)
+    @Column(length = 50)
+    private RequestSource requestSource;
+
+    @Column(length = 200)
+    private String conversationId;
+
+    @Column(length = 500)
+    private String uploadKey;
+
+    @Column(length = 200)
+    private String toolCallId;
+
+    @Lob
+    private String invocationSnapshotJson;
+
+    @Column(length = 200)
+    private String graphId;
+
+    @Column(length = 100)
+    private String graphVersion;
+
+    @Column(length = 100)
+    private String modelProvider;
+
+    @Column(length = 100)
+    private String modelName;
+
+    @Column(nullable = false)
+    private Integer totalModelCalls = 0;
+
+    @Column(nullable = false)
+    private Integer totalToolCalls = 0;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private RunStatus status = RunStatus.PENDING;
 
@@ -80,6 +115,12 @@ public class AgentRun {
         }
         if (runDepth == null) {
             runDepth = 0;
+        }
+        if (totalModelCalls == null) {
+            totalModelCalls = 0;
+        }
+        if (totalToolCalls == null) {
+            totalToolCalls = 0;
         }
         if (status == null) {
             status = RunStatus.PENDING;
@@ -167,6 +208,94 @@ public class AgentRun {
 
     public void setToolName(String toolName) {
         this.toolName = toolName;
+    }
+
+    public RequestSource getRequestSource() {
+        return requestSource;
+    }
+
+    public void setRequestSource(RequestSource requestSource) {
+        this.requestSource = requestSource;
+    }
+
+    public String getConversationId() {
+        return conversationId;
+    }
+
+    public void setConversationId(String conversationId) {
+        this.conversationId = conversationId;
+    }
+
+    public String getUploadKey() {
+        return uploadKey;
+    }
+
+    public void setUploadKey(String uploadKey) {
+        this.uploadKey = uploadKey;
+    }
+
+    public String getToolCallId() {
+        return toolCallId;
+    }
+
+    public void setToolCallId(String toolCallId) {
+        this.toolCallId = toolCallId;
+    }
+
+    public String getInvocationSnapshotJson() {
+        return invocationSnapshotJson;
+    }
+
+    public void setInvocationSnapshotJson(String invocationSnapshotJson) {
+        this.invocationSnapshotJson = invocationSnapshotJson;
+    }
+
+    public String getGraphId() {
+        return graphId;
+    }
+
+    public void setGraphId(String graphId) {
+        this.graphId = graphId;
+    }
+
+    public String getGraphVersion() {
+        return graphVersion;
+    }
+
+    public void setGraphVersion(String graphVersion) {
+        this.graphVersion = graphVersion;
+    }
+
+    public String getModelProvider() {
+        return modelProvider;
+    }
+
+    public void setModelProvider(String modelProvider) {
+        this.modelProvider = modelProvider;
+    }
+
+    public String getModelName() {
+        return modelName;
+    }
+
+    public void setModelName(String modelName) {
+        this.modelName = modelName;
+    }
+
+    public Integer getTotalModelCalls() {
+        return totalModelCalls;
+    }
+
+    public void setTotalModelCalls(Integer totalModelCalls) {
+        this.totalModelCalls = totalModelCalls;
+    }
+
+    public Integer getTotalToolCalls() {
+        return totalToolCalls;
+    }
+
+    public void setTotalToolCalls(Integer totalToolCalls) {
+        this.totalToolCalls = totalToolCalls;
     }
 
     public RunStatus getStatus() {

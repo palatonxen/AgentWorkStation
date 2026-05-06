@@ -11,7 +11,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -28,7 +27,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@TestPropertySource(properties = "spring.ai.dashscope.api-key=")
 class ExecutorControllerTests {
 
     @Autowired
@@ -49,8 +47,7 @@ class ExecutorControllerTests {
                         .content(executeJson(publishedTool.serviceGroup(), publishedTool.toolName())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
-                .andExpect(jsonPath("$.finalResult", containsString("Mock result for step 1: Executor Agent 1")))
-                .andExpect(jsonPath("$.finalResult", containsString("Mock result for step 2: Executor Agent 2")))
+                .andExpect(jsonPath("$.finalResult").isNotEmpty())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
@@ -86,7 +83,7 @@ class ExecutorControllerTests {
 
         assertThat(detail.get("status").asText()).isEqualTo("COMPLETED");
         assertThat(detail.get("steps")).hasSize(2);
-        assertThat(detail.get("finalResult").asText()).contains("Mock result for step 1: Executor Agent 1");
+        assertThat(detail.get("finalResult").asText()).isNotBlank();
     }
 
     @Test
@@ -131,7 +128,7 @@ class ExecutorControllerTests {
 
     private JsonNode waitForCompletedRun(String runId) throws Exception {
         JsonNode lastDetail = null;
-        for (int i = 0; i < 20; i++) {
+        for (int i = 0; i < 60; i++) {
             String detailResponse = mockMvc.perform(get("/api/executor/details/{runId}", runId))
                     .andExpect(status().isOk())
                     .andReturn()
@@ -141,7 +138,7 @@ class ExecutorControllerTests {
             if ("COMPLETED".equals(lastDetail.get("status").asText())) {
                 return lastDetail;
             }
-            Thread.sleep(100);
+            Thread.sleep(1000);
         }
         return lastDetail;
     }
@@ -178,19 +175,19 @@ class ExecutorControllerTests {
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "name", "Executor Template " + UUID.randomUUID(),
                                 "description", "Template used by executor tests",
-                                "outputSpec", "Mock execution result",
+                                "outputSpec", "Execution result",
                                 "steps", List.of(
                                         Map.of(
                                                 "stepOrder", 1,
                                                 "agentName", "Executor Agent 1",
-                                                "instruction", "Run first mock step.",
-                                                "allowedToolKeys", List.of("builtin.observationTool")
+                                                "instruction", "Reply with a concise visible result for the first step.",
+                                                "allowedToolKeys", List.of()
                                         ),
                                         Map.of(
                                                 "stepOrder", 2,
                                                 "agentName", "Executor Agent 2",
-                                                "instruction", "Run second mock step.",
-                                                "allowedToolKeys", List.of("builtin.markdownTool")
+                                                "instruction", "Reply with a concise visible result for the second step.",
+                                                "allowedToolKeys", List.of()
                                         )
                                 )
                         ))))

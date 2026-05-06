@@ -102,7 +102,7 @@ public class SampleDataInitializer implements ApplicationRunner {
                 "主题识别 Agent",
                 "识别用户输入文章的主题、体裁和核心问题。",
                 "文章主题和摘要方向。",
-                List.of("builtin.observationTool")
+                List.of()
         ));
         template.addStep(step(
                 2,
@@ -132,14 +132,14 @@ public class SampleDataInitializer implements ApplicationRunner {
                 "问题理解 Agent",
                 "理解用户的计算问题，确认需要计算的表达式和输出目标。",
                 "问题理解结果。",
-                List.of("builtin.observationTool")
+                List.of()
         ));
         template.addStep(step(
                 2,
                 "计算 Agent",
-                "使用安全计算工具完成四则运算，并记录可展示 observation。",
+                "使用安全计算工具完成四则运算。",
                 "计算结果。",
-                List.of("builtin.calculatorTool", "builtin.observationTool")
+                List.of("builtin.calculatorTool")
         ));
         template.addStep(step(
                 3,

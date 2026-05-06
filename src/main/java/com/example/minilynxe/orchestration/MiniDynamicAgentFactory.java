@@ -5,7 +5,12 @@ import com.example.minilynxe.agent.MiniDynamicAgent;
 import com.example.minilynxe.template.FuncAgentStep;
 import org.springframework.stereotype.Component;
 
+/**
+ * Legacy factory for MiniDynamicAgent.
+ * Kept as a compatibility bridge until AgentOrchestrator delegates to Graph runtime.
+ */
 @Component
+@Deprecated(since = "0.2.0", forRemoval = true)
 public class MiniDynamicAgentFactory {
 
     private final MiniAgentLoop miniAgentLoop;

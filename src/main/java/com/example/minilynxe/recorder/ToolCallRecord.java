@@ -2,6 +2,8 @@ package com.example.minilynxe.recorder;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Lob;
 import jakarta.persistence.PrePersist;
@@ -35,11 +37,23 @@ public class ToolCallRecord {
     @Column(nullable = false, length = 100)
     private String toolName;
 
+    @Column(length = 200)
+    private String modelToolName;
+
     @Lob
     private String argumentsJson;
 
     @Lob
     private String resultJson;
+
+    @Lob
+    private String toolInputJson;
+
+    @Lob
+    private String toolOutputJson;
+
+    @Lob
+    private String toolContextJson;
 
     @Column(length = 4000)
     private String errorMessage;
@@ -47,10 +61,16 @@ public class ToolCallRecord {
     @Column(nullable = false)
     private Boolean terminable = false;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private RunStatus status = RunStatus.RUNNING;
+
     @Column(nullable = false)
     private LocalDateTime calledAt;
 
     private LocalDateTime finishedAt;
+
+    private Long durationMs;
 
     @PrePersist
     void prePersist() {
@@ -59,6 +79,9 @@ public class ToolCallRecord {
         }
         if (terminable == null) {
             terminable = false;
+        }
+        if (status == null) {
+            status = RunStatus.RUNNING;
         }
         if (calledAt == null) {
             calledAt = LocalDateTime.now();
@@ -117,6 +140,14 @@ public class ToolCallRecord {
         this.toolName = toolName;
     }
 
+    public String getModelToolName() {
+        return modelToolName;
+    }
+
+    public void setModelToolName(String modelToolName) {
+        this.modelToolName = modelToolName;
+    }
+
     public String getArgumentsJson() {
         return argumentsJson;
     }
@@ -131,6 +162,30 @@ public class ToolCallRecord {
 
     public void setResultJson(String resultJson) {
         this.resultJson = resultJson;
+    }
+
+    public String getToolInputJson() {
+        return toolInputJson;
+    }
+
+    public void setToolInputJson(String toolInputJson) {
+        this.toolInputJson = toolInputJson;
+    }
+
+    public String getToolOutputJson() {
+        return toolOutputJson;
+    }
+
+    public void setToolOutputJson(String toolOutputJson) {
+        this.toolOutputJson = toolOutputJson;
+    }
+
+    public String getToolContextJson() {
+        return toolContextJson;
+    }
+
+    public void setToolContextJson(String toolContextJson) {
+        this.toolContextJson = toolContextJson;
     }
 
     public String getErrorMessage() {
@@ -149,6 +204,14 @@ public class ToolCallRecord {
         this.terminable = terminable;
     }
 
+    public RunStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(RunStatus status) {
+        this.status = status;
+    }
+
     public LocalDateTime getCalledAt() {
         return calledAt;
     }
@@ -163,5 +226,13 @@ public class ToolCallRecord {
 
     public void setFinishedAt(LocalDateTime finishedAt) {
         this.finishedAt = finishedAt;
+    }
+
+    public Long getDurationMs() {
+        return durationMs;
+    }
+
+    public void setDurationMs(Long durationMs) {
+        this.durationMs = durationMs;
     }
 }
