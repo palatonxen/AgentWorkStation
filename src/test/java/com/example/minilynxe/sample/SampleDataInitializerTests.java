@@ -1,10 +1,9 @@
 package com.example.minilynxe.sample;
 
-import com.example.minilynxe.executor.ExecutorFacadeService;
 import com.example.minilynxe.executor.dto.ExecuteToolRequest;
 import com.example.minilynxe.executor.dto.RunResultResponse;
+import com.example.minilynxe.integration.RealAgentIntegrationTestBase;
 import com.example.minilynxe.publish.PublishedFuncAgentRepository;
-import com.example.minilynxe.recorder.RunDetailQueryService;
 import com.example.minilynxe.recorder.RunStatus;
 import com.example.minilynxe.recorder.dto.RunDetailResponse;
 import com.example.minilynxe.recorder.dto.ToolCallRecordResponse;
@@ -14,18 +13,16 @@ import com.example.minilynxe.tool.CalculatorTools;
 import com.example.minilynxe.tooling.FuncAgentToolCallback;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.TestPropertySource;
 
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
 @TestPropertySource(properties = {
         "mini-lynxe.init-sample-data=true"
 })
-class SampleDataInitializerTests {
+class SampleDataInitializerTests extends RealAgentIntegrationTestBase {
 
     @Autowired
     private SampleDataInitializer sampleDataInitializer;
@@ -35,12 +32,6 @@ class SampleDataInitializerTests {
 
     @Autowired
     private PublishedFuncAgentRepository publishedAgentRepository;
-
-    @Autowired
-    private ExecutorFacadeService executorFacadeService;
-
-    @Autowired
-    private RunDetailQueryService runDetailQueryService;
 
     @Test
     void initializesRealSampleTemplatesAndPublishedTools() {

@@ -1,20 +1,18 @@
-package com.example.minilynxe.ai;
+package com.example.minilynxe.integration;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
-class RealDashScopeChatModelSmokeTests {
+class RealDashScopeSmokeIT extends RealAgentIntegrationTestBase {
 
     @Autowired
     private ChatClient chatClient;
 
     @Test
-    void qwenPlusReturnsNonEmptyText() {
+    void realModelReturnsNonEmptyText() {
         String content = chatClient.prompt()
                 .user("Reply with one short English word.")
                 .call()

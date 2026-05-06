@@ -143,4 +143,18 @@ $env:AI_DASHSCOPE_API_KEY="your-dashscope-api-key"
 mvn test
 ```
 
-Agent, LLM, and Tool Calling tests must use the real API key. Some legacy tests still contain temporary fake Agent components and are tracked for migration in later refactor phases.
+`mvn test` runs real Agent, LLM, Tool Calling, Graph, executor, terminate, policy, and parent-child Func-Agent integration tests by default. These tests call DashScope and consume real model API quota. Missing `AI_DASHSCOPE_API_KEY` is a test failure, not a skipped test.
+
+Legacy fake LLM Agent tests are not part of the main test suite. Current Agent/runtime acceptance is covered by the `*IT` real integration tests.
+
+## CI
+
+GitHub Actions or any other CI runner must configure an `AI_DASHSCOPE_API_KEY` secret and expose it as an environment variable before running Maven:
+
+```yaml
+env:
+  AI_DASHSCOPE_API_KEY: ${{ secrets.AI_DASHSCOPE_API_KEY }}
+
+steps:
+  - run: mvn test
+```

@@ -1,6 +1,11 @@
-package com.example.minilynxe.graph;
+package com.example.minilynxe.integration;
 
 import com.alibaba.cloud.ai.graph.OverAllState;
+import com.example.minilynxe.graph.CompiledTemplateGraph;
+import com.example.minilynxe.graph.GraphRuntimeAdapter;
+import com.example.minilynxe.graph.GraphStateFactory;
+import com.example.minilynxe.graph.GraphStateKeys;
+import com.example.minilynxe.graph.MiniLynxeGraphCompiler;
 import com.example.minilynxe.recorder.AgentRun;
 import com.example.minilynxe.recorder.ExecutionRecorder;
 import com.example.minilynxe.recorder.ModelTurnRecordRepository;
@@ -9,13 +14,11 @@ import com.example.minilynxe.recorder.StepRunRecordRepository;
 import com.example.minilynxe.recorder.ToolCallRecordRepository;
 import com.example.minilynxe.runtime.InvocationSnapshot;
 import com.example.minilynxe.runtime.RequestSource;
-import com.example.minilynxe.template.FuncAgentStep;
 import com.example.minilynxe.template.FuncAgentTemplate;
-import com.example.minilynxe.template.FuncAgentTemplateRepository;
+import com.example.minilynxe.template.ToolChoicePolicy;
 import com.example.minilynxe.tool.CalculatorTools;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 
 import java.util.List;
 import java.util.Map;
@@ -23,8 +26,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
-class RealStepAgentGraphTests {
+class RealGraphWorkflowIT extends RealAgentIntegrationTestBase {
 
     @Autowired
     private MiniLynxeGraphCompiler graphCompiler;
@@ -39,9 +41,6 @@ class RealStepAgentGraphTests {
     private ExecutionRecorder executionRecorder;
 
     @Autowired
-    private FuncAgentTemplateRepository templateRepository;
-
-    @Autowired
     private ToolCallRecordRepository toolCallRecordRepository;
 
     @Autowired
@@ -51,7 +50,7 @@ class RealStepAgentGraphTests {
     private ModelTurnRecordRepository modelTurnRecordRepository;
 
     @Test
-    void oneNodeCalculatorGraphCallsRealModelAndTool() {
+    void compilesGraphAndExecutesRealCalculatorStep() {
         FuncAgentTemplate template = templateRepository.save(calculatorTemplate());
         String runId = UUID.randomUUID().toString();
         InvocationSnapshot snapshot = new InvocationSnapshot(
@@ -61,9 +60,9 @@ class RealStepAgentGraphTests {
                 runId,
                 0,
                 RequestSource.TEST,
-                "conversation-step-agent",
-                "upload-step-agent",
-                "Use calculatorTool to calculate this exact expression before answering: (12 + 8) * 3 / 5",
+                "conversation-graph-it",
+                "upload-graph-it",
+                "Use calculatorTool to calculate exactly (12 + 8) * 3 / 5 before answering.",
                 Map.of("expression", "(12 + 8) * 3 / 5"),
                 template.getId(),
                 template.getName(),
@@ -92,23 +91,22 @@ class RealStepAgentGraphTests {
 
     private FuncAgentTemplate calculatorTemplate() {
         FuncAgentTemplate template = new FuncAgentTemplate();
-        template.setName("Real Step Agent Calculator " + UUID.randomUUID());
-        template.setDescription("One-node graph that must call calculatorTool");
+        template.setName("Real Graph Workflow " + UUID.randomUUID());
+        template.setDescription("Graph workflow that must call calculatorTool");
         template.setOutputSpec("Final numeric answer");
         template.setMaxStepsPerAgent(1);
-
-        FuncAgentStep step = new FuncAgentStep();
-        step.setStepOrder(1);
-        step.setAgentName("calculator-step-agent");
-        step.setInstruction("""
-                You must use calculatorTool for arithmetic.
-                Calculate the expression (12 + 8) * 3 / 5 using calculatorTool before answering.
-                Answer with the final numeric result after the tool returns.
-                """);
-        step.setExpectedOutput("The final numeric result.");
-        step.setModelName("qwen-plus");
-        step.setAllowedToolKeys(List.of(CalculatorTools.TOOL_KEY));
-        template.addStep(step);
+        template.addStep(step(
+                1,
+                "Graph Calculator Agent",
+                """
+                        You must call calculatorTool for arithmetic.
+                        Calculate exactly (12 + 8) * 3 / 5 using calculatorTool before answering.
+                        Use a native tool call. Do not write a JSON toolCall in your message.
+                        """,
+                List.of(CalculatorTools.TOOL_KEY),
+                List.of(CalculatorTools.TOOL_KEY),
+                ToolChoicePolicy.REQUIRED_ALL
+        ));
         return template;
     }
 }
