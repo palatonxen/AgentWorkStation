@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mini-Lynxe Workstation v2</title>
+    <link rel="stylesheet" href="/app.css">
+</head>
+<body data-page="home">
+<header class="topbar">
+    <a class="brand" href="/">Mini-Lynxe Workstation v2<small>学习版 Func-Agent 工作站</small></a>
+    <nav>
+        <a href="/templates">模板</a>
+        <a href="/published-agents">发布工具</a>
+        <a href="/runs/new">执行</a>
+    </nav>
+</header>
+<main class="page">
+    <section class="page-heading compact">
+        <div>
+            <h1>Mini-Lynxe Workstation v2</h1>
+            <p>管理模板、发布工具、执行任务和调试记录的学习工作台。</p>
+        </div>
+    </section>
+
+    <section id="homeStats" class="stats-grid"></section>
+
+    <section class="action-grid">
+        <a class="action-card" href="/templates">
+            <strong>模板列表</strong>
+            <span>查看、筛选、删除、发布已有 Func-Agent 模板。</span>
+        </a>
+        <a class="action-card" href="/templates/new">
+            <strong>创建模板</strong>
+            <span>用表单维护步骤、工具白名单，并同步生成 JSON。</span>
+        </a>
+        <a class="action-card" href="/published-agents">
+            <strong>发布工具</strong>
+            <span>管理 serviceGroup + toolName、启停状态和参数 Schema。</span>
+        </a>
+        <a class="action-card" href="/runs/new">
+            <strong>执行工具</strong>
+            <span>同步或异步执行已发布工具，并跳转执行详情。</span>
+        </a>
+    </section>
+
+    <section class="split">
+        <div class="panel">
+            <h2>内置工具</h2>
+            <ul id="homeTools" class="tool-list"></ul>
+        </div>
+        <div class="panel">
+            <h2>最近执行</h2>
+            <div id="homeRecentRuns" class="stack"></div>
+        </div>
+    </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

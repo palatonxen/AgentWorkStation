@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>模板详情 - Mini-Lynxe</title>
+    <link rel="stylesheet" href="/app.css">
+</head>
+<body data-page="template-detail">
+<header class="topbar">
+    <a class="brand" href="/">Mini-Lynxe Workstation v2<small>学习版 Func-Agent 工作站</small></a>
+    <nav>
+        <a class="active" href="/templates">模板</a>
+        <a href="/published-agents">发布工具</a>
+        <a href="/runs/new">执行</a>
+    </nav>
+</header>
+<main class="page">
+    <div class="page-heading">
+        <div>
+            <h1 id="templateName">模板详情</h1>
+            <p id="templateDescription"></p>
+        </div>
+        <div id="templateActions" class="heading-actions"></div>
+    </div>
+    <div id="message" class="message hidden"></div>
+    <section id="templateStats" class="stats-grid"></section>
+    <section class="panel">
+        <h2>基本信息</h2>
+        <dl class="details" id="templateMeta"></dl>
+    </section>
+    <section class="panel">
+        <h2>步骤</h2>
+        <div id="templateSteps" class="stack"></div>
+    </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+target/
+.m2/
+data/
+
+*.log
+*.class
+
+.idea/
+.vscode/
+*.iml

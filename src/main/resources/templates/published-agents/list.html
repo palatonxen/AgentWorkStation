@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>发布工具 - Mini-Lynxe</title>
+    <link rel="stylesheet" href="/app.css">
+</head>
+<body data-page="published-list">
+<header class="topbar">
+    <a class="brand" href="/">Mini-Lynxe Workstation v2<small>学习版 Func-Agent 工作站</small></a>
+    <nav>
+        <a href="/templates">模板</a>
+        <a class="active" href="/published-agents">发布工具</a>
+        <a href="/runs/new">执行</a>
+    </nav>
+</header>
+<main class="page">
+    <div class="page-heading">
+        <div>
+            <h1>发布工具列表</h1>
+            <p>管理已发布的 Func-Agent 工具入口。</p>
+        </div>
+        <a class="button primary" href="/published-agents/new">发布工具</a>
+    </div>
+    <div id="message" class="message hidden"></div>
+    <section id="publishedSummary" class="stats-grid"></section>
+    <section class="toolbar">
+        <div class="filters">
+            <input id="publishedSearch" type="search" placeholder="搜索工具名、描述或模板 ID">
+            <select id="publishedStatus">
+                <option value="all">全部状态</option>
+                <option value="enabled">仅启用</option>
+                <option value="disabled">仅禁用</option>
+            </select>
+        </div>
+        <span class="muted">主执行入口始终使用 serviceGroup + toolName。</span>
+    </section>
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr>
+                <th>工具入口</th>
+                <th>模板</th>
+                <th>描述</th>
+                <th>状态</th>
+                <th>参数 Schema</th>
+                <th>操作</th>
+            </tr>
+            </thead>
+            <tbody id="publishedBody"></tbody>
+        </table>
+    </div>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

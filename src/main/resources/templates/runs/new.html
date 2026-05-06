@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>执行工具 - Mini-Lynxe</title>
+    <link rel="stylesheet" href="/app.css">
+</head>
+<body data-page="runs-new">
+<header class="topbar">
+    <a class="brand" href="/">Mini-Lynxe Workstation v2<small>学习版 Func-Agent 工作站</small></a>
+    <nav>
+        <a href="/templates">模板</a>
+        <a href="/published-agents">发布工具</a>
+        <a class="active" href="/runs/new">执行</a>
+    </nav>
+</header>
+<main class="page">
+    <div class="page-heading">
+        <div>
+            <h1>执行工具</h1>
+            <p>选择已启用的发布工具，同步或异步执行。</p>
+        </div>
+    </div>
+    <div id="message" class="message hidden"></div>
+    <section class="split">
+        <div>
+            <form id="runForm" class="panel form-grid">
+                <label class="wide">发布工具
+                    <select id="runTool" required></select>
+                </label>
+                <label class="wide">userInput
+                    <textarea id="runInput" class="code-input small" spellcheck="false">请执行这个工具。</textarea>
+                </label>
+                <label class="wide">inputParams JSON
+                    <textarea id="runParams" class="code-input small" spellcheck="false">{}</textarea>
+                </label>
+                <div class="form-actions wide">
+                    <button class="button primary" type="button" id="runSync">同步执行</button>
+                    <button class="button" type="button" id="runAsync">异步执行</button>
+                    <button class="button" type="button" id="loadRunExample">填入示例</button>
+                </div>
+            </form>
+            <section id="runSubmitResult" class="panel hidden"></section>
+        </div>
+        <aside>
+            <section id="runToolPreview" class="panel"></section>
+            <section class="panel">
+                <h2>最近执行</h2>
+                <div id="recentRuns" class="stack"></div>
+            </section>
+        </aside>
+    </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

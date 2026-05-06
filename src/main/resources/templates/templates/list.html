@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>模板列表 - Mini-Lynxe</title>
+    <link rel="stylesheet" href="/app.css">
+</head>
+<body data-page="templates-list">
+<header class="topbar">
+    <a class="brand" href="/">Mini-Lynxe Workstation v2<small>学习版 Func-Agent 工作站</small></a>
+    <nav>
+        <a class="active" href="/templates">模板</a>
+        <a href="/published-agents">发布工具</a>
+        <a href="/runs/new">执行</a>
+    </nav>
+</header>
+<main class="page">
+    <div class="page-heading">
+        <div>
+            <h1>模板列表</h1>
+            <p>管理 Func-Agent 模板。</p>
+        </div>
+        <a class="button primary" href="/templates/new">创建模板</a>
+    </div>
+    <div id="message" class="message hidden"></div>
+    <section id="templatesSummary" class="stats-grid"></section>
+    <section class="toolbar">
+        <div class="filters">
+            <input id="templateSearch" type="search" placeholder="搜索名称、描述或 ID">
+            <select id="templateStepFilter">
+                <option value="all">全部步骤数</option>
+                <option value="single">单步骤模板</option>
+                <option value="multi">多步骤模板</option>
+            </select>
+        </div>
+        <span class="muted">模板是定义，发布后才成为可执行工具。</span>
+    </section>
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr>
+                <th>名称</th>
+                <th>描述</th>
+                <th>步骤数</th>
+                <th>创建时间</th>
+                <th>操作</th>
+            </tr>
+            </thead>
+            <tbody id="templatesBody"></tbody>
+        </table>
+    </div>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

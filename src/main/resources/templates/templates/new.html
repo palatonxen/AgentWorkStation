@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>创建模板 - Mini-Lynxe</title>
+    <link rel="stylesheet" href="/app.css">
+</head>
+<body data-page="templates-new">
+<header class="topbar">
+    <a class="brand" href="/">Mini-Lynxe Workstation v2<small>学习版 Func-Agent 工作站</small></a>
+    <nav>
+        <a class="active" href="/templates">模板</a>
+        <a href="/published-agents">发布工具</a>
+        <a href="/runs/new">执行</a>
+    </nav>
+</header>
+<main class="page">
+    <div class="page-heading">
+        <div>
+            <h1>创建模板</h1>
+            <p>用表单维护模板步骤和工具白名单，右侧 JSON 会同步更新。</p>
+        </div>
+        <a class="button" href="/templates">返回列表</a>
+    </div>
+    <div id="message" class="message hidden"></div>
+    <form id="templateForm" class="split">
+        <section class="panel">
+            <h2>基本信息</h2>
+            <div class="form-grid">
+                <label>名称
+                    <input id="templateNameInput" required placeholder="Article Summary Workflow">
+                </label>
+                <label>每个 Agent 最大轮次
+                    <input id="templateMaxStepsInput" type="number" min="1" required>
+                </label>
+                <label class="wide">描述
+                    <input id="templateDescriptionInput" placeholder="用于说明这个模板的用途">
+                </label>
+                <label class="wide">输出要求
+                    <input id="templateOutputSpecInput" placeholder="Markdown summary">
+                </label>
+            </div>
+            <div class="page-heading compact">
+                <h2>步骤</h2>
+                <button class="button" type="button" id="addStep">新增步骤</button>
+            </div>
+            <div id="stepsEditor"></div>
+            <div class="form-actions">
+                <button class="button primary" type="submit">保存模板</button>
+                <button class="button" type="button" id="fillTemplateExample">填入示例</button>
+            </div>
+        </section>
+        <aside class="panel">
+            <h2>模板 JSON</h2>
+            <textarea id="templateJson" class="code-input" spellcheck="false"></textarea>
+            <div class="form-actions">
+                <button class="button" type="button" id="loadJsonIntoForm">从 JSON 刷新表单</button>
+            </div>
+        </aside>
+    </form>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>
