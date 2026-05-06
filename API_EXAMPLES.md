@@ -1,14 +1,31 @@
-# API 示例
+# API Examples
 
-以下示例假设应用运行在：
+These examples assume the app is running at:
 
 ```text
 http://localhost:18080
 ```
 
-示例使用 PowerShell 的 `curl.exe`，可以直接复制执行。PowerShell 中 `curl` 可能是别名，建议明确使用 `curl.exe`。
+Use a real DashScope API key before starting the app or running tests:
 
-## 1. 创建模板 curl
+```powershell
+$env:AI_DASHSCOPE_API_KEY="your-dashscope-api-key"
+```
+
+To initialize the built-in real Agent examples:
+
+```powershell
+$env:MINI_LYNXE_INIT_SAMPLE_DATA="true"
+mvn spring-boot:run
+```
+
+Sample initialization is idempotent and publishes:
+
+- `math.calcAnalysis`
+- `writing.articleSummary`
+- `demo.parentCalcReporter`
+
+## Create A Tool-Constrained Template
 
 ```powershell
 $BASE="http://localhost:18080"
@@ -16,26 +33,30 @@ $BASE="http://localhost:18080"
 $template = curl.exe -s -X POST "$BASE/api/templates" `
   -H "Content-Type: application/json" `
   -d '{
-    "name": "API 示例总结模板",
-    "description": "用于 API 示例的两步总结模板",
-    "outputSpec": "输出简短 Markdown 总结",
+    "name": "API Example Calculator Agent",
+    "description": "A real calculator workflow that requires calculatorTool and terminateTool.",
+    "outputSpec": "Final answer from terminateTool.",
     "maxStepsPerAgent": 2,
     "steps": [
       {
         "stepOrder": 1,
-        "agentName": "主题识别 Agent",
-        "instruction": "识别用户输入的主题。",
+        "agentName": "Calculation Agent",
+        "instruction": "You must call calculatorTool with the arithmetic expression from inputParams.expression. Use a native tool call. Do not write a JSON toolCall in your message.",
         "modelName": "qwen-plus",
-        "expectedOutput": "一句话主题",
-        "allowedToolKeys": ["builtin.observationTool"]
+        "expectedOutput": "Calculator result.",
+        "allowedToolKeys": ["builtin.calculatorTool"],
+        "requiredToolKeys": ["builtin.calculatorTool"],
+        "toolChoicePolicy": "REQUIRED_ALL"
       },
       {
         "stepOrder": 2,
-        "agentName": "总结生成 Agent",
-        "instruction": "生成最终总结；完成后可以调用 terminateTool。",
+        "agentName": "Final Answer Agent",
+        "instruction": "You must call terminateTool with finalAnswer set to the complete final answer. Use a native tool call. Do not write a JSON toolCall in your message.",
         "modelName": "qwen-plus",
-        "expectedOutput": "Markdown 总结",
-        "allowedToolKeys": ["builtin.markdownTool", "builtin.terminateTool"]
+        "expectedOutput": "Final answer.",
+        "allowedToolKeys": ["builtin.terminateTool"],
+        "requiredToolKeys": ["builtin.terminateTool"],
+        "toolChoicePolicy": "TERMINATE_REQUIRED"
       }
     ]
   }' | ConvertFrom-Json
@@ -43,84 +64,111 @@ $template = curl.exe -s -X POST "$BASE/api/templates" `
 $template.id
 ```
 
-## 2. 发布模板 curl
+## Publish The Template
 
 ```powershell
 $published = curl.exe -s -X POST "$BASE/api/published-agents" `
   -H "Content-Type: application/json" `
   -d "{
     `"templateId`": `"$($template.id)`",
-    `"toolName`": `"apiSummary`",
+    `"toolName`": `"apiCalc`",
     `"serviceGroup`": `"demo`",
-    `"description`": `"API 示例总结工具`",
-    `"parameterSchemaJson`": `"{\`"type\`":\`"object\`",\`"properties\`":{\`"input\`":{\`"type\`":\`"string\`"}}}`",
+    `"description`": `"API example calculator agent`",
+    `"parameterSchemaJson`": `"{\`"type\`":\`"object\`",\`"properties\`":{\`"input\`":{\`"type\`":\`"string\`"},\`"inputParams\`":{\`"type\`":\`"object\`"}}}`",
     `"enabled`": true
   }" | ConvertFrom-Json
 
 $published.id
 ```
 
-发布后可通过以下标识调用：
+The tool can now be called as:
 
 ```text
-demo.apiSummary
+demo.apiCalc
 ```
 
-## 3. 查询工具 curl
-
-查询内置工具注册表：
+## List Tools
 
 ```powershell
 curl.exe -s "$BASE/api/tools"
-```
-
-查询已发布 Func-Agent 工具：
-
-```powershell
 curl.exe -s "$BASE/api/published-agents"
 ```
 
-## 4. 同步执行 curl
+## Execute math.calcAnalysis
+
+`math.calcAnalysis` is a sample Func-Agent. Its calculation step uses:
+
+- `allowedToolKeys`: `["builtin.calculatorTool"]`
+- `requiredToolKeys`: `["builtin.calculatorTool"]`
+- `toolChoicePolicy`: `REQUIRED_ALL`
 
 ```powershell
 $syncResult = curl.exe -s -X POST "$BASE/api/executor/executeByToolNameSync" `
   -H "Content-Type: application/json" `
   -d '{
-    "serviceGroup": "demo",
-    "toolName": "apiSummary",
-    "input": "请总结：Mini-Lynxe 通过模板、发布工具、执行上下文和执行记录来演示 Agent 工作站的核心机制。",
+    "serviceGroup": "math",
+    "toolName": "calcAnalysis",
+    "input": "Calculate exactly (12 + 8) * 3 / 5 and explain the result briefly.",
     "inputParams": {
-      "language": "zh-CN",
-      "style": "short"
+      "expression": "(12 + 8) * 3 / 5"
     },
     "requestSource": "TEST",
-    "conversationId": "api-demo-conversation",
+    "conversationId": "api-demo-math",
     "uploadKey": "api-demo-upload"
   }' | ConvertFrom-Json
 
 $syncResult
 ```
 
-返回结果包含：
+## Execute writing.articleSummary
 
-```text
-runId
-status
-finalResult
-errorMessage
+```powershell
+$summaryResult = curl.exe -s -X POST "$BASE/api/executor/executeByToolNameSync" `
+  -H "Content-Type: application/json" `
+  -d '{
+    "serviceGroup": "writing",
+    "toolName": "articleSummary",
+    "input": "Mini-Lynxe uses templates, published tools, graph execution, model turns, and tool call records to build an extensible Func-Agent workstation.",
+    "inputParams": {
+      "language": "en"
+    },
+    "requestSource": "TEST"
+  }' | ConvertFrom-Json
+
+$summaryResult
 ```
 
-## 5. 异步执行 curl
+## Execute demo.parentCalcReporter
+
+`demo.parentCalcReporter` calls `math.calcAnalysis` through `builtin.callFuncAgentTool`. The details response should include a parent ToolCallRecord with `toolKey=builtin.callFuncAgentTool` and a child run in `childRuns`.
+
+```powershell
+$parentResult = curl.exe -s -X POST "$BASE/api/executor/executeByToolNameSync" `
+  -H "Content-Type: application/json" `
+  -d '{
+    "serviceGroup": "demo",
+    "toolName": "parentCalcReporter",
+    "input": "Ask math.calcAnalysis to calculate exactly 7 * (8 + 2), then report the result.",
+    "inputParams": {
+      "expression": "7 * (8 + 2)"
+    },
+    "requestSource": "TEST"
+  }' | ConvertFrom-Json
+
+$parentResult
+```
+
+## Async Execution
 
 ```powershell
 $submit = curl.exe -s -X POST "$BASE/api/executor/executeByToolNameAsync" `
   -H "Content-Type: application/json" `
   -d '{
-    "serviceGroup": "demo",
-    "toolName": "apiSummary",
-    "input": "异步执行示例：请给出一句话总结。",
+    "serviceGroup": "math",
+    "toolName": "calcAnalysis",
+    "input": "Calculate exactly 9 * 9.",
     "inputParams": {
-      "mode": "async"
+      "expression": "9 * 9"
     },
     "requestSource": "TEST"
   }' | ConvertFrom-Json
@@ -128,76 +176,34 @@ $submit = curl.exe -s -X POST "$BASE/api/executor/executeByToolNameAsync" `
 $submit.runId
 ```
 
-异步接口会立即返回 `runId`，后台继续执行。
-
-## 6. 查询详情 curl
-
-查询同步执行详情：
+## Query Run Details
 
 ```powershell
 curl.exe -s "$BASE/api/executor/details/$($syncResult.runId)"
+curl.exe -s "$BASE/api/executor/details/$($parentResult.runId)"
 ```
 
-查询异步执行详情：
-
-```powershell
-curl.exe -s "$BASE/api/executor/details/$($submit.runId)"
-```
-
-详情结构是：
+The details response contains:
 
 ```text
-Run
-  Steps
-    ThinkActs
-      ToolCalls
+run
+invocationSnapshot
+graphEvents
+steps
+modelTurns
+toolCalls
+childRuns
+finalResult
+errorMessage
 ```
 
-## 示例数据工具调用
-
-如果已启用示例数据，可以直接调用文章总结助手：
-
-```powershell
-curl.exe -s -X POST "$BASE/api/executor/executeByToolNameSync" `
-  -H "Content-Type: application/json" `
-  -d '{
-    "serviceGroup": "writing",
-    "toolName": "articleSummary",
-    "input": "请总结：这是一个学习版 Func-Agent 工作站。",
-    "inputParams": {
-      "language": "zh-CN"
-    },
-    "requestSource": "TEST"
-  }'
-```
-
-也可以调用计算分析助手：
-
-```powershell
-curl.exe -s -X POST "$BASE/api/executor/executeByToolNameSync" `
-  -H "Content-Type: application/json" `
-  -d '{
-    "serviceGroup": "math",
-    "toolName": "calcAnalysis",
-    "input": "请计算 (12 + 8) * 3 / 5。",
-    "inputParams": {
-      "expression": "(12 + 8) * 3 / 5"
-    },
-    "requestSource": "TEST"
-  }'
-```
-
-## 错误响应格式
-
-统一错误响应：
+## Error Response
 
 ```json
 {
   "error": "Bad Request",
-  "message": "Tool is not allowed in current step: builtin.calculatorTool",
+  "message": "Tool policy not satisfied",
   "path": "/api/executor/executeByToolNameSync",
   "timestamp": "2026-05-06T12:00:00"
 }
 ```
-
-前端不会收到完整堆栈。

@@ -89,6 +89,28 @@ mini-lynxe:
 
 Sample initialization is idempotent.
 
+When sample data is enabled, the app creates and publishes three real Func-Agent tools that run through DashScope and ToolCallback:
+
+- `math.calcAnalysis`: understands a calculation request, must call `builtin.calculatorTool`, then terminates with `builtin.terminateTool`.
+- `writing.articleSummary`: identifies topic, extracts claims, then terminates with a Markdown summary.
+- `demo.parentCalcReporter`: must call `builtin.callFuncAgentTool` to invoke `math.calcAnalysis`, then terminates with a parent report.
+
+Example sync call:
+
+```powershell
+curl.exe -s -X POST "http://localhost:18080/api/executor/executeByToolNameSync" `
+  -H "Content-Type: application/json" `
+  -d '{
+    "serviceGroup": "math",
+    "toolName": "calcAnalysis",
+    "input": "Calculate exactly (12 + 8) * 3 / 5 and explain the result briefly.",
+    "inputParams": {
+      "expression": "(12 + 8) * 3 / 5"
+    },
+    "requestSource": "TEST"
+  }'
+```
+
 ## API
 
 ```text
