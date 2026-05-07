@@ -27,38 +27,63 @@ public class JsonTools {
             return "{}";
         }
 
-        String trimmed = text.trim();
-        String extracted = firstJsonCandidate(trimmed);
-        if (extracted == null) {
-            return "{}";
+        for (int index = 0; index < text.length(); index++) {
+            char current = text.charAt(index);
+            if (current != '{' && current != '[') {
+                continue;
+            }
+            String candidate = jsonCandidateFrom(text, index);
+            if (candidate == null) {
+                continue;
+            }
+            try {
+                JsonNode node = objectMapper.readTree(candidate);
+                return objectMapper.writeValueAsString(node);
+            } catch (Exception exception) {
+                // Keep scanning: the contract is to return the first valid JSON value in the text.
+            }
         }
-
-        try {
-            JsonNode node = objectMapper.readTree(extracted);
-            return objectMapper.writeValueAsString(node);
-        } catch (Exception exception) {
-            return "{}";
-        }
+        return "{}";
     }
 
-    private String firstJsonCandidate(String text) {
-        String object = between(text, '{', '}');
-        String array = between(text, '[', ']');
-        if (object == null) {
-            return array;
+    private String jsonCandidateFrom(String text, int start) {
+        java.util.ArrayDeque<Character> expectedClosers = new java.util.ArrayDeque<>();
+        expectedClosers.push(closingFor(text.charAt(start)));
+        boolean inString = false;
+        boolean escaped = false;
+        for (int index = start + 1; index < text.length(); index++) {
+            char current = text.charAt(index);
+            if (inString) {
+                if (escaped) {
+                    escaped = false;
+                } else if (current == '\\') {
+                    escaped = true;
+                } else if (current == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+            if (current == '"') {
+                inString = true;
+                continue;
+            }
+            if (current == '{' || current == '[') {
+                expectedClosers.push(closingFor(current));
+                continue;
+            }
+            if (current == '}' || current == ']') {
+                if (expectedClosers.isEmpty() || current != expectedClosers.pop()) {
+                    return null;
+                }
+                if (expectedClosers.isEmpty()) {
+                    return text.substring(start, index + 1);
+                }
+            }
         }
-        if (array == null) {
-            return object;
-        }
-        return text.indexOf(object) <= text.indexOf(array) ? object : array;
+        return null;
     }
 
-    private String between(String text, char open, char close) {
-        int start = text.indexOf(open);
-        int end = text.lastIndexOf(close);
-        if (start < 0 || end <= start) {
-            return null;
-        }
-        return text.substring(start, end + 1);
+    private char closingFor(char open) {
+        return open == '{' ? '}' : ']';
     }
 }

@@ -49,7 +49,7 @@ class PageControllerTests {
 
         mockMvc.perform(get("/runs/test-run-id"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Run Detail")));
+                .andExpect(content().string(containsString("执行详情")));
     }
 
     @Test

@@ -1,7 +1,5 @@
 ﻿# AgentWorkStation 学习指南
 
-本指南给出阶段 15 之后的推荐阅读和实践顺序。当前项目已经删除旧手写 Agent 内核，学习重点应放在真实 Graph Runtime、原生 ToolCallback 和可观察执行记录上。
-
 ## 推荐学习顺序
 
 1. Template / Publish：先理解模板如何定义能力，以及发布工具如何用 `serviceGroup + toolName` 暴露能力。
@@ -11,8 +9,6 @@
 5. GraphRunExecutor：理解同步、异步和子 Agent 为什么共用同一个 Graph Runtime。
 6. FuncAgentToolCallback：理解已发布 Func-Agent 如何被另一个 Agent 当作工具调用，并形成 child run。
 7. Execution Records：理解 Graph event、Step、ModelTurn、ToolCall 和 ChildRun 如何组成可调试详情。
-
-建议先读 [README.md](README.md)，再读 [DESIGN.md](DESIGN.md)，最后用 [API_EXAMPLES.md](API_EXAMPLES.md) 和 [docs/REAL_AGENT_ACCEPTANCE.md](docs/REAL_AGENT_ACCEPTANCE.md) 做真实验收。
 
 ## 第一阶段：Template / Publish
 
@@ -207,30 +203,6 @@
 4. 看 `ExecutionRecorderTests`。
 
 学习重点：执行记录让 Agent 工作站比普通 ChatBot 更可调试。
-
-## 第八阶段：对照 Lynxe 类项目
-
-| 学习项目 | Lynxe 类概念 |
-| --- | --- |
-| `FuncAgentTemplate` | Func-Agent 配置 / 模板 |
-| `PublishedFuncAgent` | 发布后的服务或工具 |
-| `AgentExecutionContext` / `InvocationSnapshot` | ExecutionContext |
-| `GraphRunExecutor` | Workflow / Graph Runtime |
-| `StepAgentFactory` | Agent 执行单元 |
-| `AgentToolCallbackRegistry` | 工具注册与白名单 |
-| `ExecutionRecorder` | 执行轨迹 / 调试记录 |
-
-需要注意的简化点：
-
-- 本项目只做顺序步骤，不做复杂 DAG 编辑器。
-- 本项目异步执行基于 Spring `@Async`，不做分布式任务调度。
-- 本项目没有多租户、权限、审计、配额、任务恢复等生产能力。
-
-## 迁移说明
-
-早期版本保留过 mock LLM 和手写 Agent 循环，便于在没有真实模型 key 的情况下演示 Think-Act-Tool。阶段 15 已删除这条旧路径，因为它无法验证真实模型工具调用，且会让学习者误解当前架构。
-
-现在的验收标准是：真实 DashScope key、Spring AI 原生 ToolCallback、Graph Runtime、真实 `ToolCallRecord`。非 LLM 逻辑仍可用普通单元测试或 MockMvc 测试。
 
 ## 建议练习
 

@@ -163,28 +163,35 @@ public class StepAgentFactory {
                     agent.modelName(),
                     writeJson(formatMessages(messages))
             );
-            Prompt prompt = prompt(
-                    messages,
-                    agent.modelName(),
-                    callbacks,
-                    context,
-                    stepRun,
-                    primaryTool(agent.allowedToolKeys()),
-                    graphSignal
-            );
-            executionBudget.assertModelCallAllowed(run);
-            response = chatModel.call(prompt);
-            modelCallCount++;
-            run = executionRecorder.incrementModelCallCount(run);
+            Prompt prompt;
+            boolean hasToolCalls;
+            try {
+                prompt = prompt(
+                        messages,
+                        agent.modelName(),
+                        callbacks,
+                        context,
+                        stepRun,
+                        primaryTool(agent.allowedToolKeys()),
+                        graphSignal
+                );
+                executionBudget.assertModelCallAllowed(run);
+                response = chatModel.call(prompt);
+                modelCallCount++;
+                run = executionRecorder.incrementModelCallCount(run);
 
-            boolean hasToolCalls = response.hasToolCalls();
-            executionRecorder.finishModelTurn(
-                    modelTurn,
-                    writeJson(responseSummary(response)),
-                    hasToolCalls,
-                    finishReason(response),
-                    writeJson(tokenUsage(response))
-            );
+                hasToolCalls = response.hasToolCalls();
+                executionRecorder.finishModelTurn(
+                        modelTurn,
+                        writeJson(responseSummary(response)),
+                        hasToolCalls,
+                        finishReason(response),
+                        writeJson(tokenUsage(response))
+                );
+            } catch (RuntimeException exception) {
+                executionRecorder.failModelTurn(modelTurn, messageOf(exception));
+                throw exception;
+            }
 
             if (!hasToolCalls) {
                 break;

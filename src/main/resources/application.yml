@@ -1,5 +1,5 @@
 ﻿server:
-  port: 18080
+  port: 18099
 
 spring:
   autoconfigure:
@@ -39,12 +39,13 @@ spring:
       chat: dashscope
     dashscope:
       api-key: ${AI_DASHSCOPE_API_KEY:}
+      read-timeout: 180
       chat:
         options:
           model: qwen-plus
 
 agent-workstation:
-  init-sample-data: ${AGENT_WORKSTATION_INIT_SAMPLE_DATA:false}
+  init-sample-data: ${AGENT_WORKSTATION_INIT_SAMPLE_DATA:true}
   llm:
     require-api-key: true
     default-model: qwen-plus

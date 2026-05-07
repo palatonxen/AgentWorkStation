@@ -1,6 +1,6 @@
 ﻿# AgentWorkStation 设计说明
 
-本文说明当前代码实现的核心结构。阶段 15 之后，项目只有一条正式执行内核：Spring AI Alibaba Graph Runtime。
+本文说明当前代码实现的核心结构。
 
 ## 总体架构
 
@@ -71,7 +71,7 @@ demo.parentCalcReporter
 - `ChildRunSubmissionService`
 - `RunRecoveryService`
 
-同步执行提交 PENDING run 后调用 `GraphRunExecutor` 并等待完成。异步执行提交 PENDING run 后通过 `GraphAsyncRunExecutor` 在后台调用同一套 Graph Runtime。旧同步/异步执行器已经删除。
+同步执行提交 PENDING run 后调用 `GraphRunExecutor` 并等待完成。异步执行提交 PENDING run 后通过 `GraphAsyncRunExecutor` 在后台调用同一套 Graph Runtime。
 
 ### graph
 
@@ -234,29 +234,3 @@ Parent StepAgent
   -> ToolCallRecord.childRunId
   -> RunDetailResponse.childRuns
 ```
-
-## 迁移说明
-
-旧版本曾有手写 Agent 循环和 mock LLM 路径，用于早期教学演示。阶段 15 删除这些旧类，是因为项目的正式目标已经变为真实 DashScope + Spring AI 原生 ToolCallback + Graph Runtime：
-
-- mock LLM 无法验证真实模型是否会发起工具调用。
-- 文本协议式工具调用容易让学习者误以为工具调用是普通文本解析。
-- 两套执行内核会让页面、测试和文档出现不一致。
-- Graph Runtime 已覆盖同步、异步、终止、工具策略和父子 Func-Agent 调用。
-
-因此当前主执行路径唯一：`ExecutorFacadeService -> GraphRunExecutor -> AgentWorkStationGraphCompiler -> StepAgentFactory`。
-
-## 与 Lynxe 概念映射
-
-| Lynxe 类概念 | 本项目对应实现 | 说明 |
-| --- | --- | --- |
-| Func-Agent 模板 | `FuncAgentTemplate` | 描述可执行 AI 能力 |
-| Agent 步骤 | `FuncAgentStep` | 顺序步骤，由 Graph node 执行 |
-| 发布为服务 / 工具 | `PublishedFuncAgent` | 用 `serviceGroup + toolName` 调用 |
-| ExecutionContext | `AgentExecutionContext` / `InvocationSnapshot` | 保存运行时上下文和提交快照 |
-| Agent Runtime | `StepAgentFactory` | 基于真实模型和原生 ToolCallback |
-| Workflow Runtime | `GraphRunExecutor` | 唯一正式执行内核 |
-| Tool Registry | `AgentToolCallbackRegistry` | ToolCallback 注册、白名单和解析 |
-| Tool Calling | `ToolCallingManager` / `RecordingToolCallback` | 原生工具调用和记录 |
-| 执行轨迹 | `AgentRun` / `StepRunRecord` / `ModelTurnRecord` / `ToolCallRecord` / `GraphEventRecord` | 持久化详情 |
-| 异步执行 | `GraphAsyncRunExecutor` | 基于 `@Async`，执行同一套 Graph Runtime |

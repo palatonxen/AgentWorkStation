@@ -84,7 +84,8 @@ public class RecordingToolCallback implements ToolCallback {
 
     @SuppressWarnings("unchecked")
     private void handleTerminableResult(String result, ToolContext toolContext) {
-        if (!StringUtils.hasText(result)) {
+        String finalResult = normalizeToolStringResult(result);
+        if (!StringUtils.hasText(finalResult)) {
             throw new IllegalArgumentException("finalAnswer is required for terminateTool");
         }
         // terminateTool 的业务结果通过 graphSignal 回传给 StepAgentFactory，再由 Graph State 结束 workflow。
@@ -99,7 +100,22 @@ public class RecordingToolCallback implements ToolCallback {
             graphSignal = new LinkedHashMap<>();
         }
         graphSignal.put("finished", true);
-        graphSignal.put("finalResult", result.trim());
+        graphSignal.put("finalResult", finalResult.trim());
+    }
+
+    private String normalizeToolStringResult(String result) {
+        if (!StringUtils.hasText(result)) {
+            return result;
+        }
+        String trimmed = result.trim();
+        if (!trimmed.startsWith("\"")) {
+            return trimmed;
+        }
+        try {
+            return objectMapper.readValue(trimmed, String.class);
+        } catch (Exception ignored) {
+            return trimmed;
+        }
     }
 
     private String requiredContextValue(ToolContext toolContext, String key) {

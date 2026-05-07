@@ -1,8 +1,6 @@
 # AgentWorkStation
 
-AgentWorkStation 是一个基于 Spring Boot 的 Java Agent 学习工作站。当前版本的主运行时已经切换为真实的 Spring AI Alibaba Agent Framework / Graph Runtime，并通过 DashScope 真实模型与 Spring AI 原生 `ToolCallback` 完成工具调用。
-
-本项目不再以内置 mock LLM 或文本 JSON 工具协议作为主路径。所有 Agent 验收都围绕真实模型调用、真实工具调用记录、Graph 执行轨迹和父子 Agent 运行链路展开。
+AgentWorkStation 是一个基于 Spring Boot 的 Java Agent 学习工作站。当前版本的主运行时基于Spring AI Alibaba Agent Framework / Graph Runtime，并通过 DashScope 模型与 Spring AI 原生 `ToolCallback` 完成工具调用。
 
 ## 技术栈
 
@@ -26,7 +24,7 @@ AgentWorkStation 是一个基于 Spring Boot 的 Java Agent 学习工作站。�
 $env:AI_DASHSCOPE_API_KEY="your-dashscope-api-key"
 ```
 
-如果 `agent-workstation.llm.require-api-key=true` 且没有配置 `AI_DASHSCOPE_API_KEY`，应用会 fail fast。缺少 API Key 不会自动切换到 mock 模式。
+如果 `agent-workstation.llm.require-api-key=true` 且没有配置 `AI_DASHSCOPE_API_KEY`，应用会 fail fast。
 
 ## 启动应用
 
@@ -129,7 +127,7 @@ GET    /api/executor/details/{runId}
 
 ## 运行测试
 
-完整测试会调用真实 DashScope 模型，请先设置 API Key：
+完整测试会调用 DashScope 模型，请先设置 API Key：
 
 ```powershell
 $env:AI_DASHSCOPE_API_KEY="your-dashscope-api-key"
@@ -138,7 +136,7 @@ mvn test
 
 `mvn test` 默认覆盖真实 Agent、LLM、Tool Calling、Graph、同步/异步执行、终止工具、策略校验和父子 Func-Agent 集成。缺少 `AI_DASHSCOPE_API_KEY` 是测试失败，不是跳过测试。
 
-真实 API 调用会消耗 DashScope 调用额度，可能产生费用。验证非 LLM 逻辑时，优先运行更小范围的单元测试。
+ API 调用会消耗 DashScope 调用额度，可能产生费用。验证非 LLM 逻辑时，优先运行更小范围的单元测试。
 
 ## 真实端到端验收
 
@@ -165,7 +163,7 @@ Prompt 侧遵守两个原则：用户输入只进入 `UserMessage`，不会拼�
 
 ## 运行架构
 
-唯一正式执行内核如下：
+执行内核如下：
 
 ```text
 ExecutorFacadeService
@@ -175,8 +173,6 @@ ExecutorFacadeService
   -> StepAgentFactory
   -> Spring AI native ToolCallback / ToolCallingManager
 ```
-
-旧版手写 Agent loop、Fake LLM、JSON toolCall 文本协议已删除。迁移原因见 [DESIGN.md](DESIGN.md) 的“迁移说明”。
 
 ## CI 配置
 

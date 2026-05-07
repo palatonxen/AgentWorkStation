@@ -10,17 +10,17 @@
     };
 
     const templateExample = {
-        name: "Article Summary Workflow",
-        description: "Two-step article summary template",
-        outputSpec: "Markdown summary",
+        name: "文章摘要工作流",
+        description: "两步文章摘要模板",
+        outputSpec: "Markdown 摘要",
         maxStepsPerAgent: 3,
         steps: [
             {
                 stepOrder: 1,
-                agentName: "Extract Agent",
-                instruction: "Extract the key facts from user input.",
+                agentName: "提取 Agent",
+                instruction: "从用户输入中提取关键事实。",
                 modelName: "qwen-plus",
-                expectedOutput: "Key facts",
+                expectedOutput: "关键事实",
                 allowedToolKeys: ["builtin.observationTool"],
                 requiredToolKeys: [],
                 toolChoicePolicy: "AUTO",
@@ -28,10 +28,10 @@
             },
             {
                 stepOrder: 2,
-                agentName: "Summary Agent",
-                instruction: "Write a concise Markdown summary.",
+                agentName: "摘要 Agent",
+                instruction: "写出简洁的 Markdown 摘要。",
                 modelName: "qwen-plus",
-                expectedOutput: "Markdown summary",
+                expectedOutput: "Markdown 摘要",
                 allowedToolKeys: ["builtin.markdownTool", "builtin.terminateTool"],
                 requiredToolKeys: ["builtin.terminateTool"],
                 toolChoicePolicy: "TERMINATE_REQUIRED",
@@ -53,6 +53,12 @@
             inputParams: {
                 expression: "(12 + 8) * 3 / 5",
                 question: "请说明计算过程"
+            }
+        },
+        "demo.parentCalcReporter": {
+            input: "请调用 math.calcAnalysis 精确计算 7 * (8 + 2)，然后汇报结果。",
+            inputParams: {
+                expression: "7 * (8 + 2)"
             }
         }
     };
@@ -109,8 +115,21 @@
         const ok = ["COMPLETED", true, "true", "ENABLED"].includes(status);
         const bad = ["FAILED", "CANCELLED", false, "false", "DISABLED"].includes(status);
         const cls = ok ? "ok" : bad ? "bad" : "pending";
-        const label = status === true || status === "true" ? "启用" : status === false || status === "false" ? "禁用" : status;
-        return `<span class="badge ${cls}">${html(label)}</span>`;
+        return `<span class="badge ${cls}">${html(statusLabel(status))}</span>`;
+    }
+
+    function statusLabel(status) {
+        const labels = {
+            COMPLETED: "已完成",
+            FAILED: "失败",
+            CANCELLED: "已取消",
+            RUNNING: "运行中",
+            PENDING: "等待中",
+            ENABLED: "启用",
+            DISABLED: "禁用",
+            terminable: "可终止"
+        };
+        return status === true || status === "true" ? "启用" : status === false || status === "false" ? "禁用" : labels[status] || status;
     }
 
     function pathPart(indexFromEnd) {
@@ -277,7 +296,7 @@
         document.getElementById("addStep").addEventListener("click", () => {
             state.templateDraft.steps.push({
                 stepOrder: state.templateDraft.steps.length + 1,
-                agentName: "New Agent",
+                agentName: "新建 Agent",
                 instruction: "",
                 modelName: "qwen-plus",
                 expectedOutput: "",
@@ -367,7 +386,7 @@
         editor.innerHTML = state.templateDraft.steps.map((step, index) => `
             <article class="step-editor" data-step-index="${index}">
                 <div class="step-editor-head">
-                    <strong>Step ${html(step.stepOrder || index + 1)}</strong>
+                    <strong>步骤 ${html(step.stepOrder || index + 1)}</strong>
                     <button class="danger compact" type="button" data-remove-step="${index}">删除</button>
                 </div>
                 <div class="form-grid compact-grid">
@@ -375,7 +394,7 @@
                         <input type="number" min="1" data-step-field="stepOrder" value="${html(step.stepOrder || index + 1)}">
                     </label>
                     <label>agentName
-                        <input data-step-field="agentName" value="${html(step.agentName || "")}" placeholder="Summary Agent">
+                        <input data-step-field="agentName" value="${html(step.agentName || "")}" placeholder="摘要 Agent">
                     </label>
                     <label>modelName
                         <input data-step-field="modelName" value="${html(step.modelName || "qwen-plus")}">
@@ -495,7 +514,7 @@
         `;
         document.getElementById("templateSteps").innerHTML = template.steps.map(step => `
             <article class="record step">
-                <h2>Step ${html(step.stepOrder)} · ${html(step.agentName)}</h2>
+                <h2>步骤 ${html(step.stepOrder)} · ${html(step.agentName)}</h2>
                 <p>${html(step.instruction)}</p>
                 <dl class="details">
                     <dt>modelName</dt><dd>${html(step.modelName || "")}</dd>
@@ -657,6 +676,9 @@
         if (selectedTool) {
             const option = state.publishedAgents.find(tool => `${tool.serviceGroup}.${tool.toolName}` === selectedTool);
             if (option) select.value = `${option.serviceGroup}::${option.toolName}`;
+        } else {
+            const defaultOption = state.publishedAgents.find(tool => `${tool.serviceGroup}.${tool.toolName}` === "math.calcAnalysis");
+            if (defaultOption) select.value = `${defaultOption.serviceGroup}::${defaultOption.toolName}`;
         }
         select.addEventListener("change", renderSelectedRunTool);
         document.getElementById("loadRunExample").addEventListener("click", fillRunExample);
@@ -726,8 +748,8 @@
                 <h2>${asyncMode ? "异步任务已提交" : "同步执行完成"}</h2>
                 <dl class="details">
                     <dt>runId</dt><dd>${html(runId)} ${copyButton(runId)}</dd>
-                    <dt>status</dt><dd>${statusBadge(result.status)}</dd>
-                    <dt>errorMessage</dt><dd>${html(result.errorMessage || "")}</dd>
+                    <dt>状态</dt><dd>${statusBadge(result.status)}</dd>
+                    <dt>错误信息</dt><dd>${html(result.errorMessage || "")}</dd>
                 </dl>
                 ${result.finalResult ? `<pre>${html(pretty(result.finalResult))}</pre>` : ""}
                 <p><a class="button primary" href="/runs/${runId}">查看执行详情</a></p>
@@ -761,7 +783,7 @@
     async function loadRunDetail() {
         const runId = pathPart(1);
         const detail = await api(`/api/executor/details/${runId}`);
-        document.getElementById("runSubtitle").textContent = `${detail.serviceGroup || ""}.${detail.toolName || ""} ${detail.status}`;
+        document.getElementById("runSubtitle").textContent = `${detail.serviceGroup || ""}.${detail.toolName || ""} ${statusLabel(detail.status)}`;
         document.getElementById("runStats").innerHTML = renderRunStats(detail);
         document.getElementById("runDetail").innerHTML = renderRun(detail);
         wireCopyButtons(document.getElementById("runDetail"));
@@ -775,10 +797,10 @@
         const thinkActs = steps.flatMap(step => step.thinkActs || []);
         const toolCalls = thinkActs.flatMap(think => think.toolCalls || []);
         return `
-            ${statCard("状态", run.status, run.errorMessage || "当前 Run")}
-            ${statCard("Step", steps.length, "工作流步骤")}
+            ${statCard("状态", statusLabel(run.status), run.errorMessage || "当前执行")}
+            ${statCard("步骤", steps.length, "工作流步骤")}
             ${statCard("ThinkAct", thinkActs.length, "Agent 轮次")}
-            ${statCard("ToolCall", toolCalls.length, "工具调用")}
+            ${statCard("工具调用", toolCalls.length, "工具调用")}
         `;
     }
 
@@ -801,7 +823,7 @@
                     <summary>输入与最终结果</summary>
                     <h3>输入</h3>
                     <pre>${html(pretty({ userInput: run.userInput, inputParams: run.inputParamsJson }))}</pre>
-                    <h3>finalResult</h3>
+                    <h3>最终结果</h3>
                     <pre>${html(pretty(run.finalResult || ""))}</pre>
                 </details>
             </section>
@@ -812,7 +834,7 @@
     function renderStep(step) {
         return `
             <article class="record step">
-                <h2>Step ${html(step.stepOrder)} · ${html(step.agentName)} ${statusBadge(step.status)}</h2>
+                <h2>步骤 ${html(step.stepOrder)} · ${html(step.agentName)} ${statusBadge(step.status)}</h2>
                 <p>${html(step.instruction || "")}</p>
                 <dl class="details">
                     <dt>stepRunId</dt><dd>${html(step.id)} ${copyButton(step.id)}</dd>
@@ -834,7 +856,7 @@
     function renderThinkAct(think) {
         return `
             <article class="record think">
-                <h2>ThinkAct Round ${html(think.roundIndex)} ${statusBadge(think.status)}</h2>
+                <h2>ThinkAct 轮次 ${html(think.roundIndex)} ${statusBadge(think.status)}</h2>
                 <dl class="details">
                     <dt>thinkActRecordId</dt><dd>${html(think.id)} ${copyButton(think.id)}</dd>
                     <dt>actionType</dt><dd>${html(think.actionType || "")}</dd>
@@ -857,7 +879,7 @@
     function renderToolCall(tool) {
         return `
             <article class="record tool">
-                <h2>ToolCall · ${html(tool.toolKey)} ${tool.terminable ? statusBadge("terminable") : ""}</h2>
+                <h2>工具调用 · ${html(tool.toolKey)} ${tool.terminable ? statusBadge("terminable") : ""}</h2>
                 <dl class="details">
                     <dt>toolCallId</dt><dd>${html(tool.id)} ${copyButton(tool.id)}</dd>
                     <dt>serviceGroup</dt><dd>${html(tool.serviceGroup)}</dd>
@@ -881,7 +903,7 @@
     async function loadRunDetail() {
         const runId = pathPart(1);
         const detail = await api(`/api/executor/details/${runId}`);
-        document.getElementById("runSubtitle").textContent = `${detail.serviceGroup || ""}.${detail.toolName || ""} ${detail.status}`;
+        document.getElementById("runSubtitle").textContent = `${detail.serviceGroup || ""}.${detail.toolName || ""} ${statusLabel(detail.status)}`;
         document.getElementById("runStats").innerHTML = renderRunStats(detail);
         document.getElementById("runDetail").innerHTML = renderRun(detail);
         wireCopyButtons(document.getElementById("runDetail"));
@@ -894,11 +916,11 @@
         const steps = run.steps || [];
         const toolCalls = allToolCalls(run);
         return `
-            ${statCard("Status", run.status, run.errorMessage || "Current Run")}
-            ${statCard("Steps", steps.length, "Graph nodes")}
-            ${statCard("Model Turns", (run.modelTurns || []).length, `${run.totalModelCalls || 0} recorded`)}
-            ${statCard("Tool Calls", toolCalls.length, `${run.totalToolCalls || 0} recorded`)}
-            ${statCard("Child Runs", (run.childRuns || []).length, "Nested agents")}
+            ${statCard("状态", statusLabel(run.status), run.errorMessage || "当前执行")}
+            ${statCard("步骤", steps.length, "Graph 节点")}
+            ${statCard("模型轮次", (run.modelTurns || []).length, `已记录 ${run.totalModelCalls || 0} 次`)}
+            ${statCard("工具调用", toolCalls.length, `已记录 ${run.totalToolCalls || 0} 次`)}
+            ${statCard("子执行", (run.childRuns || []).length, "嵌套 Agent")}
         `;
     }
 
@@ -918,7 +940,7 @@
     function renderRunOverview(run) {
         return `
             <section class="record detail-section">
-                <h2>Run Overview ${statusBadge(run.status)}</h2>
+                <h2>执行概览 ${statusBadge(run.status)}</h2>
                 <dl class="details">
                     <dt>runId</dt><dd>${html(run.id)} ${copyButton(run.id)}</dd>
                     <dt>rootRunId</dt><dd>${html(run.rootRunId || "")}</dd>
@@ -941,7 +963,7 @@
     function renderGraphOverview(run) {
         return `
             <section class="record detail-section">
-                <h2>Graph Overview</h2>
+                <h2>Graph 概览</h2>
                 <dl class="details">
                     <dt>graphId</dt><dd>${html(run.graphId || "")}</dd>
                     <dt>graphVersion</dt><dd>${html(run.graphVersion || "")}</dd>
@@ -959,7 +981,7 @@
     function renderInvocationSnapshot(run) {
         return `
             <section class="record detail-section">
-                <h2>Invocation Snapshot</h2>
+                <h2>调用快照</h2>
                 <pre>${html(pretty(run.invocationSnapshot || run.invocationSnapshotJson || {}))}</pre>
             </section>
         `;
@@ -969,8 +991,8 @@
         const steps = run.steps || [];
         return `
             <section class="record detail-section">
-                <h2>Step / Node Timeline</h2>
-                ${steps.length ? `<div class="timeline">${steps.map(renderStepTimelineItem).join("")}</div>` : `<p class="muted">No step records yet.</p>`}
+                <h2>步骤 / 节点时间线</h2>
+                ${steps.length ? `<div class="timeline">${steps.map(renderStepTimelineItem).join("")}</div>` : `<p class="muted">暂无步骤记录。</p>`}
             </section>
         `;
     }
@@ -978,18 +1000,18 @@
     function renderStepTimelineItem(step) {
         return `
             <article class="timeline-item step">
-                <h3>Step ${html(step.stepOrder)} · ${html(step.agentName)} ${statusBadge(step.status)}</h3>
+                <h3>步骤 ${html(step.stepOrder)} · ${html(step.agentName)} ${statusBadge(step.status)}</h3>
                 <dl class="details compact-details">
                     <dt>stepRunId</dt><dd>${html(step.id)} ${copyButton(step.id)}</dd>
                     <dt>graphNodeId</dt><dd>${html(step.graphNodeId || "")}</dd>
                     <dt>modelName</dt><dd>${html(step.modelName || "")}</dd>
-                    <dt>duration</dt><dd>${html(durationText(step.durationMs))}</dd>
+                    <dt>耗时</dt><dd>${html(durationText(step.durationMs))}</dd>
                     <dt>allowedToolsJson</dt><dd><pre>${html(pretty(step.allowedToolsJson || "[]"))}</pre></dd>
                     <dt>requiredToolsJson</dt><dd><pre>${html(pretty(step.requiredToolsJson || "[]"))}</pre></dd>
-                    <dt>error</dt><dd>${html(step.errorMessage || "")}</dd>
+                    <dt>错误</dt><dd>${html(step.errorMessage || "")}</dd>
                 </dl>
                 <details>
-                    <summary>Step input and result</summary>
+                    <summary>步骤输入与结果</summary>
                     <h3>instruction</h3>
                     <pre>${html(pretty(step.instruction || ""))}</pre>
                     <h3>agentInput</h3>
@@ -997,7 +1019,7 @@
                     <h3>stepResult</h3>
                     <pre>${html(pretty(step.stepResult || ""))}</pre>
                     <h3>thinkActs</h3>
-                    ${(step.thinkActs || []).map(renderThinkAct).join("") || `<p class="muted">No think-act records.</p>`}
+                    ${(step.thinkActs || []).map(renderThinkAct).join("") || `<p class="muted">暂无 ThinkAct 记录。</p>`}
                 </details>
             </article>
         `;
@@ -1006,7 +1028,7 @@
     function renderThinkAct(think) {
         return `
             <article class="record think compact-record">
-                <h3>ThinkAct Round ${html(think.roundIndex)} ${statusBadge(think.status)}</h3>
+                <h3>ThinkAct 轮次 ${html(think.roundIndex)} ${statusBadge(think.status)}</h3>
                 <dl class="details compact-details">
                     <dt>thinkActRecordId</dt><dd>${html(think.id)} ${copyButton(think.id)}</dd>
                     <dt>actionType</dt><dd>${html(think.actionType || "")}</dd>
@@ -1014,7 +1036,7 @@
                     <dt>toolCalls</dt><dd>${html((think.toolCalls || []).length)}</dd>
                 </dl>
                 <details>
-                    <summary>Model input/output</summary>
+                    <summary>模型输入 / 输出</summary>
                     <h3>modelInput</h3>
                     <pre>${html(pretty(think.modelInput || ""))}</pre>
                     <h3>modelOutput</h3>
@@ -1030,11 +1052,11 @@
         const turns = run.modelTurns || [];
         return `
             <section class="record detail-section">
-                <h2>Model Turn Timeline</h2>
+                <h2>模型轮次时间线</h2>
                 ${turns.length ? `
                     <div class="table-wrap">
                         <table class="detail-table">
-                            <thead><tr><th>Round</th><th>Step</th><th>Node</th><th>Model</th><th>Status</th><th>Tool Calls</th><th>Finish</th><th>Duration</th><th>Payload</th></tr></thead>
+                            <thead><tr><th>轮次</th><th>步骤</th><th>节点</th><th>模型</th><th>状态</th><th>工具调用</th><th>结束原因</th><th>耗时</th><th>载荷</th></tr></thead>
                             <tbody>
                                 ${turns.map(turn => `
                                     <tr>
@@ -1059,7 +1081,7 @@
                             </tbody>
                         </table>
                     </div>
-                ` : `<p class="muted">No model turns yet.</p>`}
+                ` : `<p class="muted">暂无模型轮次。</p>`}
             </section>
         `;
     }
@@ -1068,15 +1090,15 @@
         const toolCalls = allToolCalls(run);
         return `
             <section class="record detail-section">
-                <h2>Tool Call Table</h2>
+                <h2>工具调用表</h2>
                 ${toolCalls.length ? `
                     <div class="table-wrap">
                         <table class="detail-table">
-                            <thead><tr><th>Tool</th><th>Model Name</th><th>Status</th><th>Duration</th><th>Child Run</th><th>Error</th><th>Input</th><th>Output</th></tr></thead>
+                            <thead><tr><th>工具</th><th>模型工具名</th><th>状态</th><th>耗时</th><th>子执行</th><th>错误</th><th>输入</th><th>输出</th></tr></thead>
                             <tbody>${toolCalls.map(renderToolCallRow).join("")}</tbody>
                         </table>
                     </div>
-                ` : `<p class="muted">No tool calls recorded.</p>`}
+                ` : `<p class="muted">暂无工具调用记录。</p>`}
             </section>
         `;
     }
@@ -1100,11 +1122,11 @@
         const children = run.childRuns || [];
         return `
             <section class="record detail-section">
-                <h2>Child Runs</h2>
+                <h2>子执行</h2>
                 ${children.length ? `
                     <div class="table-wrap">
                         <table class="detail-table">
-                            <thead><tr><th>Run</th><th>Tool</th><th>Depth</th><th>Status</th><th>ToolCall</th><th>Final Result</th><th>Error</th></tr></thead>
+                            <thead><tr><th>执行</th><th>工具</th><th>深度</th><th>状态</th><th>工具调用</th><th>最终结果</th><th>错误</th></tr></thead>
                             <tbody>
                                 ${children.map(child => `
                                     <tr>
@@ -1120,7 +1142,7 @@
                             </tbody>
                         </table>
                     </div>
-                ` : `<p class="muted">No child runs.</p>`}
+                ` : `<p class="muted">暂无子执行。</p>`}
             </section>
         `;
     }
@@ -1128,8 +1150,8 @@
     function renderFinalResult(run) {
         return `
             <section class="record detail-section">
-                <h2>Final Result</h2>
-                ${run.errorMessage ? `<p class="muted">Error: ${html(run.errorMessage)}</p>` : ""}
+                <h2>最终结果</h2>
+                ${run.errorMessage ? `<p class="muted">错误：${html(run.errorMessage)}</p>` : ""}
                 <pre>${html(pretty(run.finalResult || ""))}</pre>
             </section>
         `;
@@ -1137,7 +1159,7 @@
 
     function renderGraphEvents(events) {
         if (!events.length) {
-            return `<p class="muted">No graph events yet.</p>`;
+            return `<p class="muted">暂无 Graph 事件。</p>`;
         }
         return `
             <div class="timeline">
@@ -1148,10 +1170,10 @@
                             <dt>eventId</dt><dd>${html(event.id)} ${copyButton(event.id)}</dd>
                             <dt>createdAt</dt><dd>${html(fmtDate(event.createdAt))}</dd>
                             <dt>checkpointId</dt><dd>${html(event.checkpointId || "")}</dd>
-                            <dt>error</dt><dd>${html(event.errorMessage || "")}</dd>
+                            <dt>错误</dt><dd>${html(event.errorMessage || "")}</dd>
                         </dl>
                         <details>
-                            <summary>State JSON</summary>
+                            <summary>状态 JSON</summary>
                             <h3>stateBeforeJson</h3><pre>${html(pretty(event.stateBeforeJson || ""))}</pre>
                             <h3>stateDeltaJson</h3><pre>${html(pretty(event.stateDeltaJson || ""))}</pre>
                             <h3>stateAfterJson</h3><pre>${html(pretty(event.stateAfterJson || ""))}</pre>
