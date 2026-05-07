@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
     const page = document.body.dataset.page;
     const message = document.getElementById("message");
 
@@ -42,9 +42,9 @@
 
     const runExamples = {
         "writing.articleSummary": {
-            input: "请总结这段文字：Mini-Lynxe 是一个学习版 Func-Agent 工作站，用模板、发布工具、执行上下文和执行记录帮助理解 Agent 工程化。",
+            input: "请总结这段文字：AgentWorkStation 是一个学习版 Func-Agent 工作站，用模板、发布工具、执行上下文和执行记录帮助理解 Agent 工程化。",
             inputParams: {
-                article: "Mini-Lynxe 是一个学习版 Func-Agent 工作站，用模板、发布工具、执行上下文和执行记录帮助理解 Agent 工程化。",
+                article: "AgentWorkStation 是一个学习版 Func-Agent 工作站，用模板、发布工具、执行上下文和执行记录帮助理解 Agent 工程化。",
                 language: "zh-CN"
             }
         },
@@ -147,13 +147,13 @@
             finalResult: run.finalResult,
             createdAt: new Date().toISOString()
         };
-        const items = JSON.parse(localStorage.getItem("miniLynxeRecentRuns") || "[]");
+        const items = JSON.parse(localStorage.getItem("agentWorkStationRecentRuns") || "[]");
         const next = [value, ...items.filter(item => item.runId !== value.runId)].slice(0, 8);
-        localStorage.setItem("miniLynxeRecentRuns", JSON.stringify(next));
+        localStorage.setItem("agentWorkStationRecentRuns", JSON.stringify(next));
     }
 
     function recentRuns() {
-        return JSON.parse(localStorage.getItem("miniLynxeRecentRuns") || "[]");
+        return JSON.parse(localStorage.getItem("agentWorkStationRecentRuns") || "[]");
     }
 
     async function initHome() {

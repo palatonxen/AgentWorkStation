@@ -1,6 +1,7 @@
 target/
 .m2/
 data/
+META-INF/
 
 *.log
 *.class
@@ -8,3 +9,5 @@ data/
 .idea/
 .vscode/
 *.iml
+
+交接文档-阶段*.md

@@ -1,4 +1,4 @@
-spring:
+﻿spring:
   autoconfigure:
     exclude:
       - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeImageAutoConfiguration
@@ -9,7 +9,7 @@ spring:
       - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeEmbeddingAutoConfiguration
 
   datasource:
-    url: jdbc:h2:mem:mini-lynxe-test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    url: jdbc:h2:mem:agent-workstation-test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
     driver-class-name: org.h2.Driver
     username: sa
     password:
@@ -28,7 +28,7 @@ spring:
         options:
           model: qwen-plus
 
-mini-lynxe:
+agent-workstation:
   llm:
     require-api-key: true
     default-model: qwen-plus

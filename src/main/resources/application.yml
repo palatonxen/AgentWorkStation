@@ -1,4 +1,4 @@
-server:
+﻿server:
   port: 18080
 
 spring:
@@ -12,10 +12,10 @@ spring:
       - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeEmbeddingAutoConfiguration
 
   application:
-    name: mini-lynxe-workstation-v2
+    name: agent-workstation
 
   datasource:
-    url: jdbc:h2:file:./data/mini-lynxe-v2-db
+    url: jdbc:h2:file:./data/agent-workstation-db
     driver-class-name: org.h2.Driver
     username: sa
     password:
@@ -43,13 +43,18 @@ spring:
         options:
           model: qwen-plus
 
-mini-lynxe:
-  init-sample-data: ${MINI_LYNXE_INIT_SAMPLE_DATA:false}
+agent-workstation:
+  init-sample-data: ${AGENT_WORKSTATION_INIT_SAMPLE_DATA:false}
   llm:
     require-api-key: true
     default-model: qwen-plus
+    allowed-models: qwen-plus
   graph:
     checkpoint-enabled: true
     max-run-depth: 3
+    max-step-count: 20
     max-total-model-calls: 20
     max-total-tool-calls: 30
+    max-tokens-per-run: 0
+  tools:
+    denied-tool-keys:

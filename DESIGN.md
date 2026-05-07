@@ -1,356 +1,262 @@
-# Mini-Lynxe Workstation v2 设计说明
+﻿# AgentWorkStation 设计说明
 
-本文说明当前代码实现的核心结构，帮助学习者理解这个项目如何以较小规模复现 Lynxe 类 Agent 工作站的关键概念。
+本文说明当前代码实现的核心结构。阶段 15 之后，项目只有一条正式执行内核：Spring AI Alibaba Graph Runtime。
 
 ## 总体架构
 
 ```text
 页面 / API
   -> Template / Publish / Executor Controller
-  -> Service 层
-  -> AgentOrchestrator
-  -> MiniDynamicAgent
-  -> LlmClientPort
-  -> ToolCallDispatcher
-  -> ToolRegistry / 内置工具
+  -> ExecutorFacadeService
+  -> RunSubmissionService
+  -> GraphRunExecutor / GraphAsyncRunExecutor
+  -> AgentWorkStationGraphCompiler
+  -> StepNodeFactory
+  -> StepAgentFactory
+  -> Spring AI native ToolCallback / ToolCallingManager
+  -> RecordingToolCallback
   -> ExecutionRecorder
   -> H2 / JPA
 ```
 
-系统是单体应用，不是分布式平台。所有模块都运行在一个 Spring Boot 进程内。
+系统是单体 Spring Boot 应用，不是分布式平台。所有模块都运行在一个进程内。
 
-## 核心模块说明
+## 核心模块
 
 ### template
 
-`template` 包负责 Func-Agent 模板管理。
-
-核心类：
+`template` 包负责 Func-Agent 模板管理。核心类包括：
 
 - `FuncAgentTemplate`
 - `FuncAgentStep`
+- `ToolChoicePolicy`
 - `FuncAgentTemplateService`
 - `FuncAgentTemplateController`
 
-模板描述一个可执行 AI 功能，步骤描述每个 Agent 子任务。每个步骤有自己的 `allowedToolKeys`，用于限制当前步骤可调用的工具。
+模板描述一个可执行 AI 能力，步骤描述每个 Agent 子任务。每个步骤可以配置 `allowedToolKeys`、`requiredToolKeys`、`toolChoicePolicy` 和 `outputContractJson`，用于控制真实工具调用和步骤输出。
 
 ### publish
 
-`publish` 包负责把模板发布成可调用工具。
-
-核心类：
-
-- `PublishedFuncAgent`
-- `PublishedFuncAgentService`
-- `PublishController`
-
-发布后通过 `serviceGroup + toolName` 定位一个模板，例如：
+`publish` 包负责把模板发布成可调用工具。发布后通过 `serviceGroup + toolName` 定位模板，例如：
 
 ```text
-writing.articleSummary
 math.calcAnalysis
+writing.articleSummary
+demo.parentCalcReporter
 ```
+
+发布工具也可以被 `builtin.callFuncAgentTool` 作为子 Agent 调用。
 
 ### runtime
 
-`runtime` 包负责执行上下文。
+`runtime` 包负责执行上下文和调用快照：
 
-核心类：
-
-- `MiniExecutionContext`
+- `AgentExecutionContext`
 - `ExecutionContextFactory`
+- `InvocationSnapshot`
+- `RunDepthPolicy`
 - `RequestSource`
 
-上下文在 Run、Step、Agent、Tool 之间传递，保存本次执行的输入、参数、模板信息、发布工具信息和前序步骤结果。
+`InvocationSnapshot` 在提交运行时固化输入、上下文和发布信息，Graph 执行器再从快照恢复运行状态。
 
 ### executor
 
-`executor` 包提供执行入口。
-
-核心类：
+`executor` 包提供唯一正式执行入口：
 
 - `ExecutorController`
 - `ExecutorFacadeService`
-- `SyncRunExecutor`
-- `AsyncRunExecutor`
+- `RunSubmissionService`
+- `GraphRunExecutor`
+- `GraphAsyncRunExecutor`
+- `ChildRunSubmissionService`
+- `RunRecoveryService`
 
-同步执行会等待执行完成并返回结果。异步执行会立即返回 `runId`，之后通过详情接口查询状态和轨迹。
+同步执行提交 PENDING run 后调用 `GraphRunExecutor` 并等待完成。异步执行提交 PENDING run 后通过 `GraphAsyncRunExecutor` 在后台调用同一套 Graph Runtime。旧同步/异步执行器已经删除。
 
-### orchestration
+### graph
 
-`orchestration` 包负责多步骤编排。
+`graph` 包负责把模板编译并执行为 Graph：
 
-核心类：
+- `AgentWorkStationGraphCompiler`
+- `StepNodeFactory`
+- `GraphRuntimeAdapter`
+- `GraphStateFactory`
+- `GraphStateKeys`
 
-- `AgentOrchestrator`
-- `MiniDynamicAgentFactory`
-- `ExecutionSignalService`
-- `StepExecutionResult`
+Graph 按 `stepOrder` 编排步骤。每个 step node 调用 `StepAgentFactory`，并在状态中维护 `finalResult`、`finished` 和前序步骤结果。`terminateTool` 成功后会设置结束状态并跳过后续步骤。
 
-编排器按 `stepOrder` 顺序执行步骤。任一步失败时，Run 失败；任一步调用 `terminateTool` 时，Run 提前完成。
+#### Template -> Graph 编译
 
-### agent
+`AgentWorkStationGraphCompiler` 将 `FuncAgentTemplate.steps` 按 `stepOrder` 排序，为每个 step 创建稳定的 graph node id，并把 final node 接到步骤链尾。编译结果 `CompiledTemplateGraph` 同时携带 graph 定义和可执行 Graph Runtime 对象，供 `GraphRunExecutor` 统一执行。
 
-`agent` 包实现单步骤 Agent 的有限轮循环。
+#### Graph State
 
-核心类：
+`GraphStateFactory` 从 `InvocationSnapshot` 创建初始 state。关键 state key 包括：
 
-- `MiniDynamicAgent`
-- `MiniAgentLoop`
-- `MiniAgentMessageBuilder`
-- `LlmClientPort`
-- `RealSpringAiLlmClient`
-- `ToolCallDispatcher`
+- `runId`、`rootRunId`、`parentRunId`、`currentRunId`
+- `runDepth`
+- `userInput`
+- `inputParams`
+- `stepResults`
+- `messages`
+- `finished`
+- `finalResult`
+- `error`
 
-这是学习版 Agent 循环，不是完整生产级 Agent 框架。
+Step node 只通过 state delta 写回结果，因此同步、异步和子 Agent 路径都能使用同一套状态模型。
 
-### tool
+### agentframework
 
-`tool` 包实现工具注册和内置工具。
+`agentframework` 包是当前单步骤 Agent 的实现层：
 
-核心类：
+- `AgentInstructionBuilder`
+- `AgentWorkStationAgentFactory`
+- `StepAgentFactory`
+- `AgentInvocationResult`
+- `AgentRuntimeProperties`
+
+它基于 Spring AI 的原生 tool calling 能力执行模型轮次：模型返回 tool calls，`ToolCallingManager` 执行工具，`RecordingToolCallback` 记录真实工具调用，再把工具结果回填给模型直到步骤完成或达到轮次限制。
+
+#### StepAgent / Agent Framework
+
+`StepAgentFactory` 为每个 `FuncAgentStep` 构造 system instruction、解析 step 模型名、绑定允许工具，并用 `AgentWorkStationAgentFactory` 创建底层 ReactAgent。实际执行时仍由项目代码控制模型轮次、预算校验、工具执行和记录写入，避免把运行边界交给模型自由发挥。
+
+### tooling 和 tool
+
+`tool` 包实现内置工具，`tooling` 包把工具暴露为 Spring AI `ToolCallback` 并负责白名单解析和记录包装。
+
+关键类：
 
 - `ToolRegistry`
-- `ToolDescriptor`
-- `ObservationTools`
-- `MarkdownTools`
-- `JsonTools`
-- `CalculatorTools`
-- `TerminateTools`
-- `MockMcpTools`
+- `AgentToolCallbackRegistry`
+- `RecordingToolCallback`
+- `BuiltinToolCallbacks`
+- `FuncAgentToolCallback`
+- `ToolKeyMapper`
 
-工具通过 `toolKey` 在模板步骤中白名单化，例如 `builtin.calculatorTool`。
+内置工具包括：
+
+- `builtin.observationTool`
+- `builtin.markdownTool`
+- `builtin.extractJsonTool`
+- `builtin.calculatorTool`
+- `builtin.terminateTool`
+- `builtin.callFuncAgentTool`
+
+#### ToolCallback 工具系统
+
+工具主路径是 Spring AI 原生 `ToolCallback`：
+
+1. `BuiltinToolCallbacks` 注册内置工具方法。
+2. `AgentToolCallbackRegistry` 按 `toolKey` 和模型可见工具名建立映射。
+3. `ToolExecutionPolicy` 校验 step 白名单和禁用工具。
+4. `RecordingToolCallback` 包裹真实工具，在调用前后写入 `ToolCallRecord`。
+5. `ToolCallingManager` 执行模型返回的 native tool calls。
 
 ### recorder
 
-`recorder` 包负责执行轨迹持久化。
-
-核心类：
+`recorder` 包负责执行轨迹持久化：
 
 - `AgentRun`
 - `StepRunRecord`
 - `ThinkActRecord`
+- `ModelTurnRecord`
 - `ToolCallRecord`
+- `GraphEventRecord`
 - `ExecutionRecorder`
 - `RunDetailQueryService`
 
-详情查询返回 `Run -> Steps -> ThinkActs -> ToolCalls` 树。
+详情查询返回 Run、调用快照、Graph 事件、Step、模型轮次、工具调用、子 Run、最终结果和错误信息。
 
-### exception
+#### Execution Recorder
 
-`exception` 包负责统一 API 错误响应。
-
-核心类：
-
-- `GlobalExceptionHandler`
-- `ErrorResponse`
-- `NotFoundException`
-- `BadRequestException`
-- `ToolNotAllowedException`
-- `ToolNotFoundException`
-- `ExecutionFailedException`
-
-前端不会收到完整堆栈，详细异常写入日志。
+`ExecutionRecorder` 是所有运行轨迹的写入口。Graph node、模型轮次、工具调用、Step 成败和 Run 成败都通过它落库。API 层只返回结构化错误响应，不返回堆栈；完整异常留在应用日志中。
 
 ## 执行流程
 
 ```text
 1. 用户创建 FuncAgentTemplate
 2. 用户将模板发布成 PublishedFuncAgent
-3. 用户通过 serviceGroup + toolName 发起执行
-4. ExecutorFacadeService 创建 PENDING AgentRun
-5. SyncRunExecutor 或 AsyncRunExecutor 执行 runId
-6. AgentOrchestrator 读取模板步骤
-7. 每个步骤启动 MiniDynamicAgent
-8. MiniDynamicAgent 调用 LlmClientPort
-9. 如果模型请求工具，ToolCallDispatcher 校验白名单并执行工具
-10. ExecutionRecorder 记录 Run、Step、ThinkAct、ToolCall
-11. terminateTool 或最后一步产生 finalResult
-12. 用户通过详情接口或页面查看执行树
+3. 用户通过 serviceGroup + toolName 发起同步或异步执行
+4. RunSubmissionService 创建 invocation snapshot 和 PENDING AgentRun
+5. ExecutorFacadeService 调用 GraphRunExecutor 或 GraphAsyncRunExecutor
+6. GraphRunExecutor 读取模板和 invocation snapshot
+7. AgentWorkStationGraphCompiler 编译步骤 Graph
+8. StepNodeFactory 为每个步骤创建 Graph node
+9. StepAgentFactory 使用真实模型和原生 ToolCallback 执行步骤
+10. RecordingToolCallback 和 ExecutionRecorder 记录模型轮次、工具调用、Graph 事件
+11. terminateTool、步骤结束或策略校验决定 run 完成或失败
+12. 用户通过详情接口或页面查看 Graph/Step/ModelTurn/ToolCall/ChildRun
 ```
 
-## 数据模型
+## 数据模型重点
 
-### FuncAgentTemplate
+`AgentRun` 保存一次运行的根标识、父子关系、模板和发布信息、状态、输入、调用快照、最终结果和错误。
 
-模板主表，保存：
+`StepRunRecord` 保存每个步骤的输入、输出、状态和错误。
 
-- `id`
-- `name`
-- `description`
-- `outputSpec`
-- `maxStepsPerAgent`
-- 创建和更新时间
+`ModelTurnRecord` 保存真实模型轮次、是否产生工具调用和模型输出摘要。
 
-### FuncAgentStep
+`ToolCallRecord` 保存真实工具调用的 tool key、模型工具名、参数、结果、状态、耗时、错误、是否 terminable 和 child run id。
 
-模板步骤，保存：
+`GraphEventRecord` 保存 Graph 编译、节点开始、节点结束、跳过、失败等事件。
 
-- `stepOrder`
-- `agentName`
-- `instruction`
-- `modelName`
-- `expectedOutput`
+## 工具策略
+
+每个 `FuncAgentStep` 支持：
+
 - `allowedToolKeys`
+- `requiredToolKeys`
+- `toolChoicePolicy`
+- `outputContractJson`
 
-### PublishedFuncAgent
+策略含义：
 
-发布工具，保存：
+- `AUTO`：模型可按需调用允许工具。
+- `REQUIRED_ANY`：必须调用 required tools 中至少一个。
+- `REQUIRED_ALL`：必须调用所有 required tools。
+- `FORBIDDEN`：不能调用工具。
+- `TERMINATE_REQUIRED`：必须调用 terminable 工具完成步骤。
 
-- `templateId`
-- `serviceGroup`
-- `toolName`
-- `description`
-- `parameterSchemaJson`
-- `enabled`
+策略校验基于真实 `ToolCallRecord`，不是基于模型文本。
 
-`serviceGroup + toolName` 必须唯一。
+## 子 Agent 调用
 
-### AgentRun
+`builtin.callFuncAgentTool` 可以通过 `serviceGroup + toolName` 调用已发布 Func-Agent。它会创建 child `AgentRun`，同步走 `GraphRunExecutor`，并把 child run id 写回父 `ToolCallRecord`。`RunDepthPolicy` 默认限制深度为 3，并防止直接递归。
 
-一次执行，保存：
-
-- `rootRunId`
-- `parentRunId`
-- `currentRunId`
-- `runDepth`
-- `templateId`
-- `publishedAgentId`
-- `serviceGroup`
-- `toolName`
-- `status`
-- `userInput`
-- `inputParamsJson`
-- `finalResult`
-- `errorMessage`
-
-### StepRunRecord
-
-一次步骤执行，保存：
-
-- `runId`
-- `stepOrder`
-- `agentName`
-- `instruction`
-- `agentInput`
-- `stepResult`
-- `status`
-- `errorMessage`
-
-### ThinkActRecord
-
-一次 Agent 轮次，保存：
-
-- `runId`
-- `stepRunId`
-- `roundIndex`
-- `modelInput`
-- `modelOutput`
-- `actionType`
-- `actionSummary`
-- `observation`
-- `status`
-
-### ToolCallRecord
-
-一次工具调用，保存：
-
-- `runId`
-- `stepRunId`
-- `thinkActRecordId`
-- `toolKey`
-- `serviceGroup`
-- `toolName`
-- `argumentsJson`
-- `resultJson`
-- `errorMessage`
-- `terminable`
-
-## MiniExecutionContext 设计
-
-`MiniExecutionContext` 是一次执行的运行时上下文。
-
-它保存：
-
-- Run 标识：`runId`、`rootRunId`、`parentRunId`、`currentRunId`
-- 调用来源：`requestSource`
-- 模板信息：`templateId`、`templateName`
-- 发布工具信息：`publishedAgentId`、`serviceGroup`、`toolName`
-- 用户输入：`userInput`
-- 入参：`inputParams`
-- 运行变量：`variables`
-- 前序步骤结果：`previousStepResults`
-- 终止状态：`finished`、`finalResult`
-
-当前版本只实现根上下文和顺序步骤上下文传播，不实现生产级嵌套任务恢复或分布式上下文同步。
-
-## MiniDynamicAgent 设计
-
-`MiniDynamicAgent` 是单步骤 Agent 的有限状态执行单元。
-
-简化流程：
+调用链如下：
 
 ```text
-for round in 1..maxStepsPerAgent:
-  构造 messages
-  调用 LlmClientPort
-  记录 ThinkActRecord
-  如果没有工具调用，返回文本结果
-  如果有工具调用：
-    校验工具白名单
-    执行工具
-    记录 ToolCallRecord
-    将 observation 写回下一轮
-    如果是 terminateTool，提前结束
+Parent StepAgent
+  -> builtin.callFuncAgentTool
+  -> ChildRunSubmissionService
+  -> GraphRunExecutor(childRunId)
+  -> ToolCallRecord.childRunId
+  -> RunDetailResponse.childRuns
 ```
 
-当前版本的真实模型工具调用是简化协议：模型需要返回包含 `toolCall` 的 JSON，系统才会解析为工具调用。测试中使用 FakeLlmClient，不调用真实大模型。
+## 迁移说明
 
-## 工具系统设计
+旧版本曾有手写 Agent 循环和 mock LLM 路径，用于早期教学演示。阶段 15 删除这些旧类，是因为项目的正式目标已经变为真实 DashScope + Spring AI 原生 ToolCallback + Graph Runtime：
 
-`ToolRegistry` 注册所有可用工具，并提供：
+- mock LLM 无法验证真实模型是否会发起工具调用。
+- 文本协议式工具调用容易让学习者误以为工具调用是普通文本解析。
+- 两套执行内核会让页面、测试和文档出现不一致。
+- Graph Runtime 已覆盖同步、异步、终止、工具策略和父子 Func-Agent 调用。
 
-- 工具列表
-- `toolKey` 是否存在
-- `allowedToolKeys` 校验
-- 根据白名单解析工具 Bean
-- 当前步骤是否允许调用某工具
-
-内置工具：
-
-- `builtin.observationTool`：记录观察结果
-- `builtin.markdownTool`：生成 Markdown 文本
-- `builtin.extractJsonTool`：提取 JSON 片段
-- `builtin.calculatorTool`：安全四则运算
-- `builtin.terminateTool`：结束当前工作流并给出最终答案
-- `mockMcp.searchTool`：Mock MCP 搜索扩展位
-
-`mockMcp.searchTool` 不是真实 MCP 集成，只用于展示扩展点。
-
-## 执行记录设计
-
-执行记录按树形结构组织：
-
-```text
-AgentRun
-  StepRunRecord
-    ThinkActRecord
-      ToolCallRecord
-```
-
-记录目标是学习和调试，不是生产级审计系统。它重点保存可读的模型输入、模型输出、动作摘要、工具参数、工具结果和错误信息。
+因此当前主执行路径唯一：`ExecutorFacadeService -> GraphRunExecutor -> AgentWorkStationGraphCompiler -> StepAgentFactory`。
 
 ## 与 Lynxe 概念映射
 
 | Lynxe 类概念 | 本项目对应实现 | 说明 |
 | --- | --- | --- |
 | Func-Agent 模板 | `FuncAgentTemplate` | 描述可执行 AI 能力 |
-| Agent 步骤 | `FuncAgentStep` | 顺序步骤，不实现复杂 DAG |
+| Agent 步骤 | `FuncAgentStep` | 顺序步骤，由 Graph node 执行 |
 | 发布为服务 / 工具 | `PublishedFuncAgent` | 用 `serviceGroup + toolName` 调用 |
-| ExecutionContext | `MiniExecutionContext` | 保存运行时上下文和前序结果 |
-| Agent Loop | `MiniDynamicAgent` | 有限轮 Think-Act-Tool 循环 |
-| Tool Registry | `ToolRegistry` | 内置工具和白名单校验 |
-| Tool Calling | `ToolCallDispatcher` | 简化版工具调用分发 |
-| 执行轨迹 | `AgentRun` / `StepRunRecord` / `ThinkActRecord` / `ToolCallRecord` | 持久化详情树 |
-| MCP | `MockMcpTools` | 仅保留 Mock 扩展位 |
-| 异步执行 | `AsyncRunExecutor` | 基于 `@Async`，非分布式调度 |
+| ExecutionContext | `AgentExecutionContext` / `InvocationSnapshot` | 保存运行时上下文和提交快照 |
+| Agent Runtime | `StepAgentFactory` | 基于真实模型和原生 ToolCallback |
+| Workflow Runtime | `GraphRunExecutor` | 唯一正式执行内核 |
+| Tool Registry | `AgentToolCallbackRegistry` | ToolCallback 注册、白名单和解析 |
+| Tool Calling | `ToolCallingManager` / `RecordingToolCallback` | 原生工具调用和记录 |
+| 执行轨迹 | `AgentRun` / `StepRunRecord` / `ModelTurnRecord` / `ToolCallRecord` / `GraphEventRecord` | 持久化详情 |
+| 异步执行 | `GraphAsyncRunExecutor` | 基于 `@Async`，执行同一套 Graph Runtime |
